@@ -5,7 +5,7 @@ import { requireAdmin } from '@/lib/auth';
 import { courseMeta } from '@/lib/content';
 import { Heatmap } from '@/components/Heatmap';
 import { fmtDuration, studentCourseStats, timeAgo } from '@/lib/stats';
-import { approveUser, deleteUser, grantCourse, logoutEverywhere, resetPassword, revokeCourse, saveNote, setRole, setStatus } from '../../actions';
+import { approveUser, removeAccess, deleteUser, grantCourse, logoutEverywhere, resetPassword, revokeCourse, saveNote, setRole, setStatus } from '../../actions';
 import { StatusPill, EVENT_LABEL } from '../../ui';
 
 export const metadata: Metadata = { title: 'Student' };
@@ -57,9 +57,24 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         </div>
         <div className="flex flex-wrap gap-2">
           {waNum && <a className="a-btn a-btn-ghost" target="_blank" rel="noopener" href={`https://wa.me/${waNum}`}>💬 WhatsApp</a>}
-          {u.status === 'PENDING' && <form action={approveUser}><Hidden id={u.id} /><button className="a-btn a-btn-leaf">✓ Approve + course access</button></form>}
         </div>
       </div>
+
+      {u.role !== 'ADMIN' && (() => {
+        const on = u.status === 'ACTIVE' && active.length > 0;
+        return (
+          <section className={`mt-6 flex flex-wrap items-center gap-4 rounded-2xl border p-5 ${on ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-400/20 dark:bg-emerald-500/10' : 'border-amber-200 bg-amber-50 dark:border-amber-400/20 dark:bg-amber-500/10'}`}>
+            <span className="grid size-12 place-items-center rounded-2xl bg-white text-2xl shadow-soft dark:bg-black/20">{on ? '🔓' : '🔒'}</span>
+            <div className="min-w-0 flex-1">
+              <b className="block">{on ? `Course access ON — ${active.map((e) => e.course.title).join(', ')}` : u.status === 'PENDING' ? 'Approval ka wait — abhi course band hai' : u.status === 'BLOCKED' ? 'Account blocked — course band hai' : 'Course access OFF'}</b>
+              <small className="text-xs text-muted">{on ? 'Access hataate hi saare lessons, Class Mode, PDFs aur workflows turant band ho jayenge (login rehta hai).' : 'Access dete hi student ko poora n8n course mil jayega.'}</small>
+            </div>
+            {on
+              ? <form action={removeAccess}><Hidden id={u.id} /><button className="a-btn a-btn-danger">✕ Access hatao</button></form>
+              : u.status !== 'BLOCKED' && <form action={approveUser}><Hidden id={u.id} /><button className="a-btn a-btn-leaf">✓ Access do</button></form>}
+          </section>
+        );
+      })()}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <div className="grid content-start gap-6">

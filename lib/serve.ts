@@ -5,6 +5,7 @@ import { canView, courseAccess, getCourse, matches, defaultCourseSlug } from './
 import { contentPage, courseMeta, prefixLinks, storageFile } from './content';
 import { logEvent } from './events';
 import { publicOrigin } from './http';
+import { watermarkDiv } from './watermark';
 
 async function ctx(course: string) {
   const dbCourse = await getCourse(course);
@@ -31,7 +32,7 @@ export async function serveFullPage(req: Request, course: string, route: string)
   }
   let html = c.isDefault ? page.html : prefixLinks(page.html, course, meta.routes);
   const lms = { course, base: c.base, track: !!c.user, csrf: c.user ? csrfFor(c.user.sessionId) : null };
-  html = html.replace('</body>', `<script>window.__LMS__=${JSON.stringify(lms)};</script><script src="/js/track.js" defer></script></body>`);
+  html = html.replace('</body>', `<script>window.__LMS__=${JSON.stringify(lms)};</script><script src="/js/track.js" defer></script>${c.user && c.user.role !== 'ADMIN' ? watermarkDiv(`${c.user.name} · ${c.user.email}`) : ''}</body>`);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } });
 }
 
@@ -56,7 +57,8 @@ export async function serveFile(req: Request, course: string, kind: 'pdf' | 'wor
       'Content-Type': TYPES[ext] || 'application/octet-stream',
       'Content-Length': String(buf.length),
       'Content-Disposition': `${ext === 'pdf' || ext === 'json' ? 'inline' : 'attachment'}; filename="${name}"`,
-      'Cache-Control': 'private, max-age=3600',
+      'Cache-Control': 'private, no-store',
+      'X-Robots-Tag': 'noindex',
     },
   });
 }

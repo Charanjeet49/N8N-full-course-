@@ -39,7 +39,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <span className="text-3xl">⏳</span>
             <div className="min-w-0 flex-1">
               <b className="block">{welcome ? 'Account ban gaya! ' : ''}Approval pending hai</b>
-              <p className="text-sm text-amber-800/80 dark:text-amber-200/80">Admin jaldi approve karenge. Tab tak Day 1–2, Class Mode (Day 1–2), projects list aur nodes library free mein dekho.</p>
+              <p className="text-sm text-amber-800/80 dark:text-amber-200/80">Admin jaldi approve karenge. Approve hote hi poora course yahin khul jayega.</p>
             </div>
             <a href={wa} target="_blank" rel="noopener" className="a-btn a-btn-leaf">💬 WhatsApp par batao</a>
           </div>

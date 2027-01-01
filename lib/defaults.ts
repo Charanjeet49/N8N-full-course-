@@ -7,6 +7,6 @@ export const N8N_COURSE = {
   price: '₹9,999',
   isDefault: true,
   sortOrder: 1,
-  freePaths: ['/', '/overview', '/setup', '/nodes', '/docs', '/projects', '/templates', '/day/1', '/day/2', '/day/1/class', '/day/2/class', '/leaderboard', '/progress', '/business'],
-  freeFiles: ['pdf/day-01-*', 'pdf/day-02-*', 'workflows/day-01-*', 'workflows/day-02-*', 'workflows/sample-*'],
+  freePaths: [] as string[], // sab locked — sirf approved students (admin → Courses se free pages add kar sakte ho)
+  freeFiles: [] as string[],
 };

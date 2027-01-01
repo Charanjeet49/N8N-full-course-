@@ -5,6 +5,7 @@ import { contentPage, prefixLinks, courseMeta } from '@/lib/content';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { Locked } from './Locked';
+import { watermarkStyle } from '@/lib/watermark';
 
 const NAV_ACTIVE: Record<string, string> = { lesson: '/day/1', projects: '/projects', templates: '/templates', nodes: '/nodes', business: '/business' };
 
@@ -46,6 +47,7 @@ export async function ContentView({ course, route }: { course: string; route: st
           <div dangerouslySetInnerHTML={{ __html: html }} />
           <script dangerouslySetInnerHTML={{ __html: `window.__LMS__=${JSON.stringify(lms).replace(/</g, '\\u003c')};` }} />
           <script src="/js/main.js" defer />
+          {user && user.role !== 'ADMIN' && <div aria-hidden="true" style={watermarkStyle(`${user.name} · ${user.email}`)} />}
         </div>
       ) : (
         <Locked access={access} title={page.title.split(' — ')[0]} courseTitle={dbCourse.title} next={base + route} />

@@ -23,8 +23,8 @@ export function CourseForm({ c = {} }: { c?: C }) {
         <div><label className="a-label">Order</label><input name="sortOrder" type="number" defaultValue={c.sortOrder ?? 0} className="a-input" /></div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div><label className="a-label">Free pages (ek line mein ek, * chalta hai)</label><textarea name="freePaths" rows={7} defaultValue={(c.freePaths || ['/', '/day/1']).join('\n')} className="a-input font-mono text-xs" /></div>
-        <div><label className="a-label">Free files</label><textarea name="freeFiles" rows={7} defaultValue={(c.freeFiles || ['pdf/day-01-*']).join('\n')} className="a-input font-mono text-xs" /></div>
+        <div><label className="a-label">Free pages (ek line mein ek, * chalta hai)</label><textarea name="freePaths" rows={7} defaultValue={(c.freePaths || []).join('\n')} className="a-input font-mono text-xs" /></div>
+        <div><label className="a-label">Free files</label><textarea name="freeFiles" rows={7} defaultValue={(c.freeFiles || []).join('\n')} className="a-input font-mono text-xs" /></div>
       </div>
       <div className="flex flex-wrap gap-6 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="published" defaultChecked={c.published ?? true} className="size-4 accent-brand-600" /> Published (students ko dikhe)</label>
