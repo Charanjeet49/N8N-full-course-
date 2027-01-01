@@ -159,7 +159,7 @@ function agendaHtml(d) {
         ${X.x && X.x.length ? `<h5>🌍 Examples</h5><ul>${X.x.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
         ${X.k ? `<div class="ag-k"><b>🪄 Ek line mein samjho</b><p>${esc(X.k)}</p></div>` : ''}
         ${X.q && X.q.length ? `<h5>🤔 Khud ko check karo</h5><ol class="ag-q">${X.q.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
-        ${X.m ? `<div class="ag-m mentor-only"><b>👨‍🏫 Mentor note</b><p>${esc(X.m)}</p></div>` : ''}
+        ${X.m ? `<div class="ag-m"><b>💡 Class tip</b><p>${esc(X.m)}</p></div>` : ''}
       </div></details></li>`;
   }).join('')}</ol>`;
 }

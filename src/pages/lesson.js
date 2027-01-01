@@ -49,8 +49,7 @@ function renderLesson(n) {
           <p class="lead">“${esc(d.hook)}”</p>
           ${chips(d.tools)}
           ${n === 1 ? '<p class="d0-note">🧰 Pehli baar? Class se pehle <a href="/setup">Day 0 setup</a> kar lo — 20 minute.</p>' : ''}
-          <div class="vm-mini" role="group" aria-label="View mode"><span>View:</span><button type="button" data-set-mode="student">🎓 Student</button><button type="button" data-set-mode="mentor">👨‍🏫 Mentor</button><a href="/mentor" title="Yeh kya hai?">?</a></div>
-          <div class="hero-cta"><a href="#todays-build" class="btn btn-primary magnetic">⚡ Aaj ka build (JSON)</a><a href="#build" class="btn btn-ghost">▶ Step-by-step</a><a href="#quiz" class="btn btn-ghost">🧠 Quiz</a><a class="btn btn-link" href="/pdf/day-${pad(n)}-notes.pdf" download="Day-${pad(n)}-Notes-n8n-course.pdf">⬇ Notes PDF</a></div>
+          <div class="hero-cta"><a href="/day/${n}/class" class="btn btn-primary magnetic">🎬 Class Mode</a><button type="button" class="btn btn-ghost" data-copy-el="wf-${n}">📋 Copy workflow</button><a class="btn btn-ghost" href="/pdf/day-${pad(n)}-cheatsheet.pdf" download="Day-${pad(n)}-Cheat-Sheet.pdf">📄 1-page sheet</a><a class="btn btn-link" href="/pdf/day-${pad(n)}-notes.pdf" download="Day-${pad(n)}-Notes-n8n-course.pdf">⬇ Full notes</a></div></div>
         </div>
         <div class="lh-ring reveal" style="--d:120ms"><div class="day-badge big"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring" style="--p:${n / cfg.totalDays}"/></svg><div><small>DAY</small><b>${pad(n)}</b><small>of ${cfg.totalDays}</small></div></div>
           <p data-progress-label>Day ${n} of ${cfg.totalDays}</p></div>
@@ -61,7 +60,7 @@ function renderLesson(n) {
   // 1b 5 MINUTE MEIN SAMJHO + PEHLE YAAD KARO
   const quick = D ? D.concepts.slice(0, 4).map((c) => [c.t, c.yaad]) : L.concepts.slice(0, 4).map(([t, , a]) => [t, a]);
   const prevQ = n > 1 ? LESSONS[n - 1].quiz.slice(0, 2) : [];
-  S.push(B.sec({ id: 'quick', group: G, eyebrow: '5 minute mein samjho', title: '⚡ Aaj ka din — 5 minute mein', sub: 'Jaldi mein ho? Sirf yeh padh lo. Poora lesson neeche hai.', body: `<div class="grid ${prevQ.length ? 'g2' : ''} quick-g"><div class="panel quick reveal" style="--c:${m.color}"><h4>🧠 Aaj ki ${quick.length} baatein</h4><ol class="quick-l">${quick.map(([t, y]) => `<li><b>${esc(t)}</b><span>${esc(y)}</span></li>`).join('')}</ol></div>${prevQ.length ? `<div class="panel recall reveal"><h4>🔁 Pehle yaad karo — Day ${n - 1}</h4><p class="recall-p">Kal ka 2 sawaal. Pehle dimaag mein jawab socho, phir kholo — isse yaad pakki hoti hai.</p>${prevQ.map(([q, o, a, ex]) => `<details class="rc"><summary>${esc(q)}</summary><p>✅ <b>${esc(o[a])}</b>${ex ? ` — ${esc(ex)}` : ''}</p></details>`).join('')}</div>` : ''}</div>` }));
+  S.push(B.sec({ id: 'quick', group: G, eyebrow: '5 minute mein samjho', title: '⚡ Aaj ka din — 5 minute mein', sub: 'Jaldi mein ho? Sirf yeh padh lo. Detail neeche hai.', body: `<div class="grid ${prevQ.length ? 'g2' : ''} quick-g"><div class="panel quick reveal" style="--c:${m.color}"><h4>🧠 Aaj ki ${quick.length} baatein</h4><ol class="quick-l">${quick.map(([t, y]) => `<li><b>${esc(t)}</b><span>${esc(y)}</span></li>`).join('')}</ol></div>${prevQ.length ? `<div class="panel recall reveal"><h4>🔁 Pehle yaad karo — Day ${n - 1}</h4><p class="recall-p">Kal ka 2 sawaal. Pehle dimaag mein jawab socho, phir kholo — isse yaad pakki hoti hai.</p>${prevQ.map(([q, o, a, ex]) => `<details class="rc"><summary>${esc(q)}</summary><p>✅ <b>${esc(o[a])}</b>${ex ? ` — ${esc(ex)}` : ''}</p></details>`).join('')}</div>` : ''}</div>` }));
 
   // 2 WHY
   S.push(B.sec({ id: 'why', group: G, eyebrow: 'Kyun zaroori hai', title: 'Aaj ka lesson kyun matter karta hai?', body: `<div class="why-box reveal"><span>💡</span><p>${esc(L.why)}</p></div>` }));
@@ -93,7 +92,8 @@ function renderLesson(n) {
   S.push(B.sec({ id: 'diagram', group: G, eyebrow: 'Visual', title: 'Aaj ka workflow — animated diagram', sub: 'Data left se right flow karta hai. Har dot ek item hai jo agle node mein ja raha hai.', body: `<div class="reveal">${flowDiagram(L.steps, m.color)}</div>` }));
 
   // 6 BUILD
-  S.push(B.sec({ id: 'build', group: G, eyebrow: 'Hands-on', title: 'Step-by-step build (n8n kholo aur saath chalo)', body: `<ol class="build">${L.steps.map(([node, cfgTxt], i) => { const nd = findNode(node); return `<li class="reveal" style="--d:${i * 60}ms"><span class="b-num">${i + 1}</span><span class="b-ic">${iconFor(node)}</span><div><b>${nd ? `<a href="/nodes#${nd.id}">${esc(node)}</a>` : esc(node)}</b><p>${esc(cfgTxt)}</p></div>${nd ? `<a class="b-doc" href="${esc(nd.docs)}" target="_blank" rel="noopener">Docs ↗</a>` : ''}</li>`; }).join('')}</ol>
+  S.push(B.sec({ id: 'build', group: G, eyebrow: 'Hands-on', title: 'Step-by-step build (n8n kholo aur saath chalo)', body: `<div class="step-prog" data-steps-prog="${n}"><b data-steps-done>0</b>/${L.steps.length} steps ho gaye <i><span data-steps-bar></span></i></div>
+    <ol class="build" data-steps="${n}">${L.steps.map(([node, cfgTxt], i) => { const nd = findNode(node); return `<li class="reveal" style="--d:${i * 60}ms"><label class="b-chk" title="Ho gaya? Tick karo"><input type="checkbox" data-step-k="${i}"><span></span></label><span class="b-num">${i + 1}</span><span class="b-ic">${iconFor(node)}</span><div><b>${nd ? `<a href="/nodes#${nd.id}">${esc(node)}</a>` : esc(node)}</b><p>${esc(cfgTxt)}</p></div>${nd ? `<a class="b-doc" href="${esc(nd.docs)}" target="_blank" rel="noopener">Docs ↗</a>` : ''}</li>`; }).join('')}</ol>
     <p class="hint reveal">✅ Har step ke baad <b>Execute step</b> dabao aur output panel check karo. Sab green ho to workflow ko <b>Active</b> karo.</p>` }));
 
   // 6a DATA KA SAFAR + NODE ANATOMY (Phase A)
@@ -175,18 +175,31 @@ function renderLesson(n) {
 
   // 17 NODES USED + NEXT
   const used = [...new Set(L.steps.map(([x]) => x))].map(findNode).filter(Boolean);
-  S.push(B.sec({ id: 'nodes-used', group: G, eyebrow: 'Nodes library', title: 'Aaj kaunse nodes use hue', body: `<div class="grid g4">${used.map((nd, i) => `<a href="/nodes#${nd.id}" class="card node-mini reveal" style="--d:${i * 50}ms"><span class="nm-ic">${iconFor(nd.name)}</span><b>${esc(nd.name)}</b><small>${esc(nd.desc)}</small></a>`).join('')}</div>
-    <div class="done-box reveal" data-day="${n}"><div><b>Aaj ka din ho gaya? 🎉</b><span>Tick karo, <b class="xp-inline">+${XP.lesson} XP</b> pao. Progress isi browser mein save hota hai · <a href="/progress">🎮 Mera progress</a></span></div><button class="btn btn-primary" data-complete="${n}">✅ Day ${n} complete</button></div>
-    <nav class="lesson-next reveal">${n > 1 ? `<a href="/day/${n - 1}" class="btn btn-ghost">← Day ${n - 1}</a>` : '<span></span>'}<a href="/#enroll" class="btn btn-ghost">🎓 Enroll</a>${n < cfg.totalDays ? `<a href="/day/${n + 1}" class="btn btn-primary magnetic">Next: Day ${n + 1} →</a>` : '<a href="/#capstone" class="btn btn-primary">Capstone →</a>'}</nav>` }));
+  S.push(B.sec({ id: 'nodes-used', group: G, eyebrow: 'Nodes library', title: 'Aaj kaunse nodes use hue', body: `<div class="grid g4">${used.map((nd, i) => `<a href="/nodes#${nd.id}" class="card node-mini reveal" style="--d:${i * 50}ms"><span class="nm-ic">${iconFor(nd.name)}</span><b>${esc(nd.name)}</b><small>${esc(nd.desc)}</small></a>`).join('')}</div>` }));
 
-  // 18 MENTOR NOTES (sirf Mentor mode mein)
-  S.push(B.sec({ id: 'teacher-script', group: G, eyebrow: 'Sirf mentor ke liye', title: '👨‍🏫 Mentor notes — class kaise lein', mentor: true, body: `<ul class="checks reveal">${L.teach.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` }));
+  const FINISH = `<section class="sec lesson-finish"><div class="wrap"><div class="done-box reveal" data-day="${n}"><div><b>Aaj ka din ho gaya? 🎉</b><span>Tick karo, <b class="xp-inline">+${XP.lesson} XP</b> pao. Progress isi browser mein save hota hai · <a href="/progress">🎮 Mera progress</a></span></div><button class="btn btn-primary" data-complete="${n}">✅ Day ${n} complete</button></div>
+    <nav class="lesson-next reveal">${n > 1 ? `<a href="/day/${n - 1}" class="btn btn-ghost">← Day ${n - 1}</a>` : '<span></span>'}<a href="/#enroll" class="btn btn-ghost">🎓 Enroll</a>${n < cfg.totalDays ? `<a href="/day/${n + 1}" class="btn btn-primary magnetic">Next: Day ${n + 1} →</a>` : '<a href="/#capstone" class="btn btn-primary">Capstone →</a>'}</nav></div></section>`;
+
 
   return layout({
     title: `Day ${n}: ${d.title} — ${cfg.courseName} | ${cfg.brand}`,
     desc: `Day ${n} lesson (Hinglish): ${d.topics.slice(0, 3).join(', ')}. Step-by-step n8n build, examples, quiz aur docs.`,
-    body: S.join('\n'), total: B.registry.length, drawerHtml: B.drawer(), active: 'lesson', label: 'lesson sections',
+    body: tabbed(S, n, FINISH), total: B.registry.length, drawerHtml: B.drawer(), active: 'lesson', label: 'lesson sections',
   });
+}
+
+// ---- 3 tabs: Banao / Samjho / Practice (kam scroll, seedha kaam) ----
+const TABS = [
+  ['banao', '▶ Banao', 'Aaj ka automation step-by-step', ['todays-build', 'build', 'data-journey', 'stuck']],
+  ['samjho', '📖 Samjho', 'Concepts, kahani aur deep dive', ['quick', 'why', 'objectives', 'story', 'concepts', 'deep-dive', 'diagram', 'node-anatomy', 'before-after', 'example-data', 'snippet', 'expr-lab', 'class-plan', 'pro-tips', 'videos', 'docs', 'nodes-used']],
+  ['practice', '🎯 Practice', 'Quiz, challenge aur games', ['practice', 'challenge', 'mini-games', 'quiz']],
+];
+function tabbed(S, n, finish) {
+  const idOf = (h) => (h.match(/<section id="([^"]+)"/) || [])[1];
+  const hero = S.filter((h) => idOf(h) === 'lesson-hero');
+  const bar = `<div class="ltabs" role="tablist" aria-label="Lesson tabs"><div class="wrap ltabs-in">${TABS.map(([k, t, sub], i) => `<button type="button" role="tab" class="ltab${i === 0 ? ' on' : ''}" data-tab="${k}" aria-selected="${i === 0}"><b>${t}</b><small>${sub}</small></button>`).join('')}<a class="ltab ltab-class" href="/day/${n}/class"><b>🎬 Class</b><small>Teacher mode</small></a></div></div>`;
+  const panels = TABS.map(([k, , , ids], i) => `<div class="tab-panel${i === 0 ? ' on' : ''}" data-panel="${k}" role="tabpanel">${ids.map((id) => S.find((h) => idOf(h) === id)).filter(Boolean).join('\n')}</div>`).join('');
+  return hero.join('') + bar + panels + finish;
 }
 
 module.exports = { renderLesson, lessonSectionCount: () => 21 };

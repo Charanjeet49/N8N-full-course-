@@ -362,26 +362,6 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
 
-  // ---------- Student / Mentor view ----------
-  const paintMode = () => {
-    const on = document.documentElement.classList.contains('mentor-mode');
-    $$('[data-set-mode]').forEach((b) => b.classList.toggle('on', (b.dataset.setMode === 'mentor') === on));
-    const st = $('[data-mode-status]');
-    if (st) st.innerHTML = on ? '✅ Abhi <b>Mentor view</b> chalu hai — lesson pages par teaching notes dikhenge.' : '✅ Abhi <b>Student view</b> chalu hai — bilkul wahi jo bachche dekhte hain.';
-  };
-  $$('[data-set-mode]').forEach((b) => b.addEventListener('click', () => {
-    const on = b.dataset.setMode === 'mentor';
-    document.documentElement.classList.toggle('mentor-mode', on);
-    try { on ? localStorage.setItem('mentor', '1') : localStorage.removeItem('mentor'); } catch {}
-    paintMode();
-    toast(on ? '👨‍🏫 Mentor view ON — teaching notes dikh rahe hain' : '🎓 Student view ON');
-  }));
-  $$('[data-copy-student]').forEach((b) => b.addEventListener('click', async () => {
-    const url = location.origin + b.dataset.copyStudent + '?mentor=0';
-    try { await navigator.clipboard.writeText(url); toast('📋 Student link copied: ' + url); } catch { toast(url); }
-  }));
-  paintMode();
-
   // ---------- Progress tracker ----------
   const done = () => lstore.get('n8n_done', []);
   const paintProgress = () => {
@@ -832,6 +812,47 @@
     grp('[data-lib-type]', (v) => { type = v; }); grp('[data-lib-mod]', (v) => { mod = v; });
     libS.addEventListener('input', apply); apply();
   }
+
+
+  // ================= V16: LESSON TABS + STEP TRACKER =================
+  const tabs = $$('.ltab[data-tab]');
+  if (tabs.length) {
+    const panels = $$('.tab-panel');
+    const show = (k, scroll) => {
+      tabs.forEach((t) => { const on = t.dataset.tab === k; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+      panels.forEach((p) => p.classList.toggle('on', p.dataset.panel === k));
+      try { sessionStorage.setItem('n8n_tab', k); } catch { /* ignore */ }
+      if (scroll) { const top = $('.ltabs').getBoundingClientRect().top + scrollY - 70; if (scrollY > top) scrollTo({ top, behavior: 'smooth' }); }
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => { show(t.dataset.tab, true); history.replaceState(null, '', '#' + t.dataset.tab); }));
+    // #quiz jaise purane links: sahi tab kholo, phir wahan scroll
+    const openHash = () => {
+      const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+      if (tabs.some((t) => t.dataset.tab === h)) return show(h, false);
+      const el = document.getElementById(h); const p = el && el.closest('.tab-panel');
+      if (p) { show(p.dataset.panel, false); requestAnimationFrame(() => el.scrollIntoView()); }
+    };
+    addEventListener('hashchange', openHash);
+    let start = null; try { start = sessionStorage.getItem('n8n_tab'); } catch { /* ignore */ }
+    if (location.hash) openHash(); else if (start && tabs.some((t) => t.dataset.tab === start)) show(start, false);
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]'); if (!a) return;
+      const el = document.getElementById(a.getAttribute('href').slice(1)); const p = el && el.closest('.tab-panel');
+      if (p && !p.classList.contains('on')) show(p.dataset.panel, false);
+    }, true);
+  }
+  $$('[data-steps]').forEach((ol) => {
+    const k = 'n8n_steps_' + ol.dataset.steps; const saved = store.get(k) || {};
+    const boxes = $$('input[data-step-k]', ol);
+    const paint = () => {
+      const d = boxes.filter((b) => b.checked).length;
+      const pr = $(`[data-steps-prog="${ol.dataset.steps}"]`);
+      if (pr) { $('[data-steps-done]', pr).textContent = d; $('[data-steps-bar]', pr).style.width = (d / boxes.length) * 100 + '%'; pr.classList.toggle('all', d === boxes.length); }
+      boxes.forEach((b) => b.closest('li').classList.toggle('done', b.checked));
+    };
+    boxes.forEach((b) => { b.checked = !!saved[b.dataset.stepK]; b.addEventListener('change', () => { saved[b.dataset.stepK] = b.checked; store.set(k, saved); paint(); if (boxes.every((x) => x.checked)) toast('🎉 Saare steps ho gaye! Ab Practice tab mein quiz do.'); }); });
+    paint();
+  });
 
   // Deep-link to a node card: reveal it immediately
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); t?.classList.add('in'); }

@@ -57,8 +57,8 @@ function renderBusiness() {
   }));
   const BT = BATTLE;
   S.push(B.sec({
-    id: 'speed-build-battle', group: 'Mentor', mentor: true, eyebrow: 'Sirf mentor · 2 ghante ki class', title: '🏁 Speed Build Battle — class guide',
-    sub: 'Teams industry card kheenchti hain, Level 1 banati hain, twist card jodti hain, phir 2 minute ka demo + pitch. Printable version mentor PDF (pdf-mentor/business-track-mentor.pdf) mein hai.',
+    id: 'speed-build-battle', group: 'Class activity', eyebrow: 'Class activity · 2 ghante', title: '🏁 Speed Build Battle — class guide',
+    sub: 'Teams industry card kheenchti hain, Level 1 banati hain, twist card jodti hain, phir 2 minute ka demo + pitch.',
     body: `<div class="grid g2"><div class="panel reveal"><h4>🗓️ Kab chalayein</h4><p>${esc(BT.when)}</p><h4>👥 Teams</h4><p>${esc(BT.team)}</p></div>
       <div class="panel reveal"><h4>🧰 Class se pehle</h4><ul class="biz-steps">${BT.need.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></div>
       <div class="panel reveal"><h4>⏱️ Class plan</h4><div class="bt-plan">${BT.plan.map(([t, a, d]) => `<div><span>${t} min</span><b>${esc(a)}</b><p>${esc(d)}</p></div>`).join('')}</div></div>

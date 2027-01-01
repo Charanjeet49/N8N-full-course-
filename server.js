@@ -31,7 +31,7 @@ const loadSite = () => {
 };
 const PROD = process.env.NODE_ENV === 'production';
 let pages = loadSite();
-app.get(['/', '/index.html', '/nodes', '/docs', '/resources', '/setup', '/cheatsheets', '/mentor', '/progress', '/business', '/business/:slug', '/arena', '/library', '/leaderboard', '/day/:n'], (req, res, next) => {
+app.get(['/', '/index.html', '/nodes', '/docs', '/resources', '/setup', '/cheatsheets', '/progress', '/business', '/business/:slug', '/arena', '/library', '/leaderboard', '/day/:n', '/day/:n/class'], (req, res, next) => {
   if (!PROD) pages = loadSite(); // dev: har request par fresh (content edit turant dikhe)
   const route = req.path === '/index.html' ? '/' : req.path.replace(/\/$/, '') || '/';
   const html = pages[route];
@@ -40,6 +40,9 @@ app.get(['/', '/index.html', '/nodes', '/docs', '/resources', '/setup', '/cheats
   if (PROD) res.set('Cache-Control', 'public, max-age=300');
   res.send(html);
 });
+
+// Purana mentor view hata diya — Class Mode ne uski jagah le li
+app.get('/mentor', (req, res) => res.redirect(301, '/day/1/class'));
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: PROD ? '7d' : 0 }));
 
