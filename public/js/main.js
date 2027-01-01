@@ -854,6 +854,54 @@
     paint();
   });
 
+
+  // ================= V16: THEME + CTRL+K SEARCH =================
+  const root = document.documentElement;
+  $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const on = !root.classList.contains('dark');
+    root.classList.toggle('dark', on);
+    try { localStorage.setItem('n8n_theme', on ? 'dark' : 'light'); } catch { /* ignore */ }
+    b.textContent = on ? '☀️' : '🌙';
+  }));
+  $$('[data-theme-toggle]').forEach((b) => { b.textContent = root.classList.contains('dark') ? '☀️' : '🌙'; });
+
+  const sp = $('#searchPal');
+  if (sp) {
+    const inp = $('input', sp); const list = $('.sp-list', sp);
+    let idx = null; let hits = []; let sel = 0;
+    const load = async () => { if (!idx) { try { idx = await (await fetch('/search.json')).json(); } catch { idx = []; } } };
+    const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const paint = () => {
+      list.innerHTML = hits.length ? hits.map((h, i) => `<a href="${escH(h.u)}" class="${i === sel ? 'on' : ''}"><span>${h.i}</span><div><b>${escH(h.t)}</b><small>${escH(h.s)}</small></div><em>${escH(h.k)}</em></a>`).join('') : '<p class="sp-empty">Kuch nahi mila 🤔 — "webhook", "day 5", "sheets", "AI agent" try karo</p>';
+      const on = $('a.on', list); on && on.scrollIntoView({ block: 'nearest' });
+    };
+    const run = () => {
+      const q = inp.value.trim().toLowerCase();
+      const words = q.split(/\s+/).filter(Boolean);
+      if (!words.length) hits = idx.filter((x) => x.k === 'Page' || x.k === 'Lesson').slice(0, 12);
+      else {
+        hits = idx.map((x) => { let sc = 0; for (const w of words) { if (!x.q.includes(w)) return null; sc += x.t.toLowerCase().includes(w) ? 3 : 1; if (x.t.toLowerCase().startsWith(w)) sc += 2; } return [sc, x]; })
+          .filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 30).map((a) => a[1]);
+      }
+      sel = 0; paint();
+    };
+    const open = async () => { sp.classList.add('open'); inp.value = ''; inp.focus(); await load(); run(); };
+    const close = () => sp.classList.remove('open');
+    $$('[data-search-open]').forEach((b) => b.addEventListener('click', open));
+    sp.addEventListener('click', (e) => { if (e.target === sp) close(); });
+    inp.addEventListener('input', run);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(hits.length - 1, sel + 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); paint(); }
+      else if (e.key === 'Enter' && hits[sel]) { location.href = hits[sel].u; close(); }
+      else if (e.key === 'Escape') close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); sp.classList.contains('open') ? close() : open(); }
+      else if (e.key === '/' && !e.target.matches('input, textarea, select') && !sp.classList.contains('open')) { e.preventDefault(); open(); }
+    });
+  }
+
   // Deep-link to a node card: reveal it immediately
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); t?.classList.add('in'); }
 })();

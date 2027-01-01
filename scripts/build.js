@@ -13,4 +13,5 @@ for (const [route, html] of Object.entries(pages)) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'index.html'), html);
 }
+fs.writeFileSync(path.join(dist, 'search.json'), JSON.stringify(require('../src/search').searchIndex()));
 console.log(`✅ Built ${Object.keys(pages).length} pages into dist/`);

@@ -46,6 +46,9 @@ app.get('/mentor', (req, res) => res.redirect(301, '/day/1/class'));
 
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: PROD ? '7d' : 0 }));
 
+let searchJson = JSON.stringify(require('./src/search').searchIndex());
+app.get('/search.json', (req, res) => { if (!PROD) searchJson = JSON.stringify(require('./src/search').searchIndex()); res.type('json'); if (PROD) res.set('Cache-Control', 'public, max-age=600'); res.send(searchJson); });
+
 app.get('/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 // Simple in-memory rate limit: 5 submissions / 10 min per IP
