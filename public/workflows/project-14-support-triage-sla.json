@@ -1,0 +1,277 @@
+{
+  "name": "Project — Support Ticket Triage + SLA Escalation",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Support Ticket Triage + SLA Escalation\nProject 14 · Advanced · SaaS / Services\n\n**Setup:**\n- Connect: Gmail (Google OAuth)\n- Connect: OpenAI API key\n- Connect: Slack (OAuth / bot token)\n- Connect: Google Sheets (Google OAuth)\n- Connect: Telegram bot token (BotFather se)\n- Slack mein channels: #support-billing, #support-technical, #support-sales\n- \"Tickets\" tab — ticket_id, from, subject, snippet, category, mood, sla_due, status\n\nCourse: /projects/support-triage-sla",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "683bb305-54ec-41a1-a2fd-b6e4d8ddd1e6",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": true,
+        "filters": {
+          "labelIds": [
+            "INBOX"
+          ]
+        },
+        "options": {}
+      },
+      "id": "4e91c497-0fcf-4bc0-a447-dbb40ea9d81d",
+      "name": "Support Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "text": "=From: {{ $json.From }}\nSubject: {{ $json.Subject }}\n\n{{ $json.snippet }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"category\": \"billing\",\n  \"mood\": \"negative\",\n  \"urgency\": \"high\",\n  \"one_line\": \"Customer 3 baar charge hua, refund maang raha hai\"\n}",
+        "options": {
+          "systemPromptTemplate": "Tum support lead ho. category sirf: billing, technical, sales. mood sirf: positive, neutral, negative. urgency: low, medium, high. one_line = Hinglish mein 1 line summary."
+        }
+      },
+      "id": "78d08655-5dbb-45ab-a309-b07fdfc5b616",
+      "name": "Understand Ticket",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "e59397fb-cc02-4ee4-a9b5-a20596f13ed2",
+      "name": "Extractor Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const slaHrs = { billing: 4, technical: 8, sales: 2 };\nconst mail = $('Support Email').first().json;\nreturn $input.all().map((i, k) => {\n  const o = i.json.output || {};\n  const cat = ['billing', 'technical', 'sales'].includes(o.category) ? o.category : 'technical';\n  const hrs = o.urgency === 'high' ? Math.ceil((slaHrs[cat] || 8) / 2) : slaHrs[cat] || 8;\n  return { json: { ticket_id: 'T-' + Date.now().toString().slice(-6) + k, from: mail.From, subject: mail.Subject, summary: o.one_line, category: cat, mood: o.mood || 'neutral', urgency: o.urgency || 'medium', sla_due: new Date(Date.now() + hrs * 3600000).toISOString(), status: 'open' } };\n});"
+      },
+      "id": "ab76b778-8a0e-4a97-a976-4711ceaf0c22",
+      "name": "Ticket Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ \"#support-\" + $json.category }}",
+          "mode": "name"
+        },
+        "text": "=🎫 {{ $json.ticket_id }} · {{ $json.category }} · {{ $json.urgency }} · mood: {{ $json.mood }}\n{{ $json.summary }}\nFrom: {{ $json.from }} · SLA: {{ $json.sla_due }}",
+        "otherOptions": {}
+      },
+      "id": "d9dfe81b-df50-4a14-a61c-17034cd816d5",
+      "name": "Team Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "e958ffed-d698-41ea-a1fd-5dd4374b04d2",
+      "name": "Tickets Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f35bec6e-1ec8-4707-aff8-c780a66d24af",
+              "leftValue": "={{ $('Ticket Row').item.json.mood }}",
+              "rightValue": "negative",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "bea5b310-d16d-4369-ab0a-689c5d7a4126",
+              "leftValue": "={{ $('Ticket Row').item.json.urgency }}",
+              "rightValue": "high",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "4f2bf47e-430d-4d1e-a9e4-dd041a413a2b",
+      "name": "Angry or Urgent?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_MANAGER_CHAT_ID",
+        "text": "=🚨 Escalation: {{ $('Ticket Row').item.json.ticket_id }} ({{ $('Ticket Row').item.json.category }}, {{ $('Ticket Row').item.json.mood }})\n{{ $('Ticket Row').item.json.summary }}\nFrom: {{ $('Ticket Row').item.json.from }}",
+        "additionalFields": {}
+      },
+      "id": "42969141-9dc7-429f-a146-9012577dd033",
+      "name": "Escalate Manager",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Support Email": {
+      "main": [
+        [
+          {
+            "node": "Understand Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extractor Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Understand Ticket",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Understand Ticket": {
+      "main": [
+        [
+          {
+            "node": "Ticket Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket Row": {
+      "main": [
+        [
+          {
+            "node": "Team Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Tickets Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Angry or Urgent?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Angry or Urgent?": {
+      "main": [
+        [
+          {
+            "node": "Escalate Manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

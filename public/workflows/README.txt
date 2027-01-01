@@ -43,6 +43,21 @@ Files:
  - biz-ca-finance-lead-capture.json
  - biz-agency-lead-capture.json
  - biz-distributor-lead-capture.json
+ - project-01-clinic-review-booster.json
+ - project-02-birthday-wisher.json
+ - project-03-fee-reminder-bot.json
+ - project-04-daily-sales-telegram.json
+ - project-05-website-uptime-ssl.json
+ - project-06-realestate-ai-lead-qualifier.json
+ - project-07-ai-resume-screener.json
+ - project-08-restaurant-telegram-ai-waiter.json
+ - project-09-linkedin-post-scheduler.json
+ - project-10-meeting-notes-ai.json
+ - project-11-ecom-order-ops.json
+ - project-12-youtube-idea-engine.json
+ - project-13-b2b-lead-research-agent.json
+ - project-14-support-triage-sla.json
+ - project-15-weekly-feedback-insights.json
  - sample-sales.csv
  - sample-leads-sheet.csv
  - sample-ledger.csv

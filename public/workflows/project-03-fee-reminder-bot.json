@@ -1,0 +1,224 @@
+{
+  "name": "Project — Coaching Fee Reminder Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Coaching Fee Reminder Bot\nProject 3 · Beginner · Education\n\n**Setup:**\n- Connect: Google Sheets (Google OAuth)\n- Connect: Gmail (Google OAuth)\n- Connect: Telegram bot token (BotFather se)\n- \"Fees\" tab — headers: student, parent_email, amount, due_date (YYYY-MM-DD), status\n- Telegram chat ID @userinfobot se lo\n\nCourse: /projects/fee-reminder-bot",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "9b55c157-bbfd-4640-ad7f-86c4bc7edc66",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "4c60005e-cd25-4dfe-a29d-093b180533aa",
+      "name": "Every Day 10 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Fees",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "732ae7c9-0ac3-4dd5-a356-3226f9ccd2ee",
+      "name": "Get Fees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date(); today.setHours(0,0,0,0);\nreturn $input.all()\n  .filter((i) => String(i.json.status).toLowerCase() !== 'paid')\n  .map((i) => {\n    const due = new Date(i.json.due_date);\n    const days_left = Math.round((due - today) / 86400000);\n    return { json: { ...i.json, days_left } };\n  });"
+      },
+      "id": "223367cc-a146-4efb-ae5c-95ee3e8f63a7",
+      "name": "Days Left",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "37113fbe-e25e-4fe0-a8d1-f02b61dd0d41",
+              "leftValue": "={{ $json.days_left }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ab41242d-e14e-4e01-a1c1-312b1ae1c745",
+      "name": "Due Soon?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.parent_email }}",
+        "subject": "={{ $json.days_left < 0 ? '⚠️ Fee overdue' : '🔔 Fee reminder' }} — {{ $json.student }}",
+        "emailType": "text",
+        "message": "=Namaste,\n\n{{ $json.student }} ki ₹{{ $json.amount }} fees {{ $json.days_left < 0 ? ($json.days_left * -1) + ' din se overdue hai' : $json.days_left + ' din mein due hai' }} (due date: {{ $json.due_date }}).\n\nPay karne ke baad is mail ka reply kar dein. Dhanyavaad 🙏\n— Bright Future Coaching",
+        "options": {}
+      },
+      "id": "5027b4de-0ea5-46b8-ac8b-99acbb167ec0",
+      "name": "Parent Reminder",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const all = $('Days Left').all();\nconst soon = all.filter((i) => i.json.days_left <= 3);\nconst total = soon.reduce((a, i) => a + Number(i.json.amount || 0), 0);\nconst overdue = soon.filter((i) => i.json.days_left < 0).length;\nreturn [{ json: { text: `💰 Fee update\\nReminders bheje: ${soon.length}\\nOverdue: ${overdue}\\nPending amount: ₹${total.toLocaleString('en-IN')}` } }];"
+      },
+      "id": "4bc1aad0-3796-4c31-affc-4f27b89e137e",
+      "name": "Owner Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "5cc92ba1-6255-47cf-a1f3-5c38a3fa0885",
+      "name": "Telegram Owner",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 10 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Fees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Fees": {
+      "main": [
+        [
+          {
+            "node": "Days Left",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Days Left": {
+      "main": [
+        [
+          {
+            "node": "Due Soon?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Owner Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due Soon?": {
+      "main": [
+        [
+          {
+            "node": "Parent Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owner Summary": {
+      "main": [
+        [
+          {
+            "node": "Telegram Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

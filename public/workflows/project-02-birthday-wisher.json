@@ -1,0 +1,136 @@
+{
+  "name": "Project — Customer Birthday Wisher + Coupon",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Customer Birthday Wisher + Coupon\nProject 2 · Beginner · Retail\n\n**Setup:**\n- Connect: Google Sheets (Google OAuth)\n- Connect: Gmail (Google OAuth)\n- \"Customers\" tab banao — headers: name, email, birthday (YYYY-MM-DD)\n- Sheet ID dono jagah paste karo\n\nCourse: /projects/birthday-wisher",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "94d5fc84-5a94-4a00-a6ba-4b28cd4153ea",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "1cfa3bd6-5798-435d-a17c-21a7715b76f8",
+      "name": "Every Day 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Customers",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "1ddd4e3d-85ad-4b03-afad-b5bfba02e852",
+      "name": "Get Customers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// birthday column format: YYYY-MM-DD ya DD-MM\nconst now = new Date();\nconst dd = String(now.getDate()).padStart(2, '0');\nconst mm = String(now.getMonth() + 1).padStart(2, '0');\nconst out = [];\nfor (const item of $input.all()) {\n  const b = String(item.json.birthday || '');\n  const [x, y, z] = b.split(/[-/]/);\n  const match = z ? (y === mm && z.padStart(2, '0') === dd) : (x.padStart(2, '0') === dd && y === mm);\n  if (match && item.json.email) {\n    const code = 'BDAY' + String(item.json.name || 'X').slice(0, 3).toUpperCase() + dd;\n    out.push({ json: { ...item.json, first_name: String(item.json.name).split(' ')[0], coupon: code } });\n  }\n}\nreturn out;"
+      },
+      "id": "f3688fe6-63c7-4102-aeac-418ab6701412",
+      "name": "Today Birthdays",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=🎂 Happy Birthday {{ $json.first_name }}! Aapke liye ek gift",
+        "emailType": "html",
+        "message": "=<h2>Happy Birthday {{ $json.first_name }}! 🎉</h2><p>Aapke special din par Sharma Sweets ki taraf se <b>10% OFF</b>.</p><p>Coupon code: <b style=\"font-size:20px\">{{ $json.coupon }}</b></p><p>7 din tak valid. Shop par code batayein 😊</p>",
+        "options": {}
+      },
+      "id": "a4f019f3-247d-4f50-abbc-2f9f6eac8c3e",
+      "name": "Birthday Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Get Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customers": {
+      "main": [
+        [
+          {
+            "node": "Today Birthdays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Today Birthdays": {
+      "main": [
+        [
+          {
+            "node": "Birthday Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

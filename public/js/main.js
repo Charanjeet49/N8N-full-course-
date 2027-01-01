@@ -902,6 +902,29 @@
     });
   }
 
+
+  // ================= V16: PROJECTS + TEMPLATES FILTERS =================
+  $$('[data-pj-filter]').forEach((bar) => $$('button', bar).forEach((b) => b.addEventListener('click', () => {
+    $$('button', bar).forEach((x) => x.classList.toggle('on', x === b));
+    $$('.pj-card').forEach((c) => { c.hidden = b.dataset.f !== 'all' && c.dataset.level !== b.dataset.f; if (!c.hidden) c.classList.add('in'); });
+  })));
+  const tq = $('[data-tpl-q]');
+  if (tq) {
+    const st = { kind: 'all', cap: 'all' };
+    const apply = () => {
+      const q = tq.value.trim().toLowerCase(); let n = 0;
+      $$('.tpl-card').forEach((c) => {
+        const ok = (st.kind === 'all' || c.dataset.kind === st.kind) && (st.cap === 'all' || c.dataset.caps.split(',').includes(st.cap)) && (!q || q.split(/\s+/).every((w) => c.dataset.q.includes(w)));
+        c.hidden = !ok; if (ok) { n++; c.classList.add('in'); }
+      });
+      $('[data-tpl-empty]').hidden = n > 0;
+    };
+    [['[data-tpl-kind]', 'kind'], ['[data-tpl-cap]', 'cap']].forEach(([sel, key]) => $$(`${sel} button`).forEach((b) => b.addEventListener('click', () => {
+      $$(`${sel} button`).forEach((x) => x.classList.toggle('on', x === b)); st[key] = b.dataset.f; apply();
+    })));
+    tq.addEventListener('input', apply);
+  }
+
   // Deep-link to a node card: reveal it immediately
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); t?.classList.add('in'); }
 })();

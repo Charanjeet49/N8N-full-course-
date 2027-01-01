@@ -1,0 +1,289 @@
+{
+  "name": "Project — Real Estate AI Lead Qualifier",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Real Estate AI Lead Qualifier\nProject 6 · Intermediate · Real Estate\n\n**Setup:**\n- Connect: OpenAI API key\n- Connect: Telegram bot token (BotFather se)\n- Connect: Google Sheets (Google OAuth)\n- \"Leads\" tab — headers: name, phone, message, budget_lakh, location, bhk, timeline_months, purpose, score, received_at\n\nCourse: /projects/realestate-ai-lead-qualifier",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "90921756-c18f-4c79-ac81-c17be50b336b",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "property-lead",
+        "options": {}
+      },
+      "id": "ab3ab48e-9841-4b96-aa06-70d912c769cc",
+      "name": "Property Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "e699b909-636f-44d9-afdd-d92f2b6c4b80"
+    },
+    {
+      "parameters": {
+        "text": "=Name: {{ $json.body.name }}\nMessage: {{ $json.body.message }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"budget_lakh\": 85,\n  \"location\": \"Noida Sector 150\",\n  \"bhk\": 2,\n  \"timeline_months\": 3,\n  \"purpose\": \"self-use\"\n}",
+        "options": {
+          "systemPromptTemplate": "Tum real estate assistant ho. Message se sirf yeh fields nikaalo. \"1 cr\" = 100 lakh. Jo na mile use null rakho."
+        }
+      },
+      "id": "1b5fb43c-6672-468e-a232-1f038fec76fa",
+      "name": "Extract Needs",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "286f3418-b18e-400d-a0da-7563cc6793d7",
+      "name": "Extractor Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $('Property Lead').first().json.body;\nreturn $input.all().map((i) => {\n  const o = i.json.output || {};\n  let score = 20;\n  if (o.budget_lakh >= 50) score += 30; else if (o.budget_lakh) score += 15;\n  if (o.timeline_months != null && o.timeline_months <= 3) score += 30; else if (o.timeline_months <= 6) score += 15;\n  if (o.location) score += 10;\n  if (lead.phone) score += 10;\n  return { json: { name: lead.name, phone: lead.phone, message: lead.message, ...o, score, received_at: new Date().toISOString() } };\n});"
+      },
+      "id": "40d6ebc6-3cb2-4185-adb5-0fc6fa41aa48",
+      "name": "Score Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "023f949c-2f53-4b2a-a8f7-d85a8bfc29b6",
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 70,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hot"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9843bc35-66f0-41aa-a4a0-19aee1ebfd82",
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 40,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "warm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ab7c3626-aa22-4f8c-a298-ff56c685a65c",
+                    "leftValue": "={{ $json.score }}",
+                    "rightValue": 40,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cold"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e36241ed-a464-49f1-abc4-2188cb1bc6b5",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_AGENT_CHAT_ID",
+        "text": "=🔥 HOT LEAD ({{ $json.score }})\n👤 {{ $json.name }} · 📞 {{ $json.phone }}\n🏠 {{ $json.bhk }}BHK · {{ $json.location }}\n💰 ₹{{ $json.budget_lakh }} lakh · ⏱ {{ $json.timeline_months }} months\n\n\"{{ $json.message }}\"",
+        "additionalFields": {}
+      },
+      "id": "1897350d-87dc-49c2-a882-e5b6b3c12ce2",
+      "name": "Hot → Agent",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "bd2726c7-b33c-43b1-a942-3cfd14dfc39b",
+      "name": "CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Property Lead": {
+      "main": [
+        [
+          {
+            "node": "Extract Needs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extractor Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Needs",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Needs": {
+      "main": [
+        [
+          {
+            "node": "Score Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Lead": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Hot → Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

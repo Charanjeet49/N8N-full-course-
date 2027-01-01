@@ -73,6 +73,7 @@ function buildWorkflow(day, spec) {
     const n = { parameters: fillIds(parameters), id: uuid(seed + name), name, type, typeVersion, position: [0, 0] };
     if (/(webhook|formTrigger|chatTrigger|telegramTrigger)$/i.test(type) || extra.webhook) n.webhookId = uuid(seed + 'hook' + name);
     if (extra.alwaysOutputData) n.alwaysOutputData = true;
+    if (extra.executeOnce) n.executeOnce = true;
     if (extra.onError) n.onError = extra.onError;
     if (extra.retry) { n.retryOnFail = true; n.maxTries = 3; n.waitBetweenTries = 3000; }
     return n;

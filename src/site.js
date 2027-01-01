@@ -10,6 +10,8 @@ const PAGES = () => {
   const { renderSetup } = require('./pages/setup');
   const { renderCheatsheets } = require('./pages/cheatsheets');
   const { renderClass } = require('./classmode');
+  const { renderProjects, renderProject, renderTemplates } = require('./pages/projects');
+  const { PROJECTS } = require('./projects');
   const { renderProgress } = require('./pages/progress');
   const { renderBusiness, renderIndustry } = require('./pages/business');
   const { INDUSTRIES } = require('./bizlib');
@@ -17,7 +19,8 @@ const PAGES = () => {
   const { renderLibrary } = require('./pages/library');
   const { renderLeaderboard } = require('./pages/leaderboard');
   const { totalDays } = require('./config');
-  const map = { '/': render, '/nodes': renderNodes, '/docs': renderDocs, '/resources': renderResources, '/setup': renderSetup, '/cheatsheets': renderCheatsheets, '/progress': renderProgress, '/business': renderBusiness, '/arena': renderArena, '/library': renderLibrary, '/leaderboard': renderLeaderboard };
+  const map = { '/': render, '/nodes': renderNodes, '/docs': renderDocs, '/resources': renderResources, '/setup': renderSetup, '/cheatsheets': renderCheatsheets, '/progress': renderProgress, '/business': renderBusiness, '/arena': renderArena, '/library': renderLibrary, '/leaderboard': renderLeaderboard, '/projects': renderProjects, '/templates': renderTemplates };
+  for (const p of PROJECTS) map[`/projects/${p.slug}`] = () => renderProject(p.slug);
   for (const ind of INDUSTRIES) map[`/business/${ind.slug}`] = () => renderIndustry(ind.slug);
   for (let d = 1; d <= totalDays; d++) { map[`/day/${d}`] = () => renderLesson(d); map[`/day/${d}/class`] = () => renderClass(d); }
   return map;

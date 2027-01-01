@@ -1,0 +1,134 @@
+{
+  "name": "Project — Shop Daily Sales Report on Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Shop Daily Sales Report on Telegram\nProject 4 · Beginner · Retail\n\n**Setup:**\n- Connect: Google Sheets (Google OAuth)\n- Connect: Telegram bot token (BotFather se)\n- \"Sales\" tab — headers: date (YYYY-MM-DD), item, amount, mode (cash/upi/card)\n\nCourse: /projects/daily-sales-telegram",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "b3b6fe2b-84ac-42e7-a1bf-e1c8f85f706c",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "id": "279f9347-f12b-4ffa-aeb0-e5532edc235c",
+      "name": "Every Day 9 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sales",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "6b6743b4-883f-4652-af51-8caa06c3ae07",
+      "name": "Get Sales",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date().toISOString().slice(0, 10);\nconst rows = $input.all().map((i) => i.json).filter((r) => String(r.date).slice(0, 10) === today);\nconst total = rows.reduce((a, r) => a + Number(r.amount || 0), 0);\nconst byItem = {}; const byMode = {};\nfor (const r of rows) { byItem[r.item] = (byItem[r.item] || 0) + Number(r.amount || 0); byMode[r.mode || 'cash'] = (byMode[r.mode || 'cash'] || 0) + Number(r.amount || 0); }\nconst top = Object.entries(byItem).sort((a, b) => b[1] - a[1])[0] || ['—', 0];\nconst modes = Object.entries(byMode).map(([m, v]) => `${m}: ₹${v.toLocaleString('en-IN')}`).join(' · ');\nreturn [{ json: { text: `📊 Aaj ki sale (${today})\\n💰 Total: ₹${total.toLocaleString('en-IN')}\\n🧾 Bills: ${rows.length}\\n🏆 Top: ${top[0]} (₹${top[1].toLocaleString('en-IN')})\\n💳 ${modes || 'No sales'}` } }];"
+      },
+      "id": "ea3a153b-bcc8-4269-a4fa-52f43f014197",
+      "name": "Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "73d7bfae-adf4-4789-a6e4-912289fb0752",
+      "name": "Send to Owner",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        780,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Day 9 PM": {
+      "main": [
+        [
+          {
+            "node": "Get Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sales": {
+      "main": [
+        [
+          {
+            "node": "Build Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report": {
+      "main": [
+        [
+          {
+            "node": "Send to Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,247 @@
+{
+  "name": "Project — E-commerce Order Ops Autopilot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — E-commerce Order Ops Autopilot\nProject 11 · Advanced · E-commerce\n\n**Setup:**\n- Connect: Google Sheets (Google OAuth)\n- Connect: Gmail (Google OAuth)\n- Connect: Telegram bot token (BotFather se)\n- \"Orders\" tab — order_id, invoice_no, customer, email, phone, city, state, items, total, taxable, cgst, sgst, igst, cod, created_at\n- GST + Invoice node mein apna state aur GST rate set karo\n\nCourse: /projects/ecom-order-ops",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "fb3b0919-8d41-4a56-a374-94fb92c35489",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-order",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "48cf6664-4eab-4176-ad94-92790a807125",
+      "name": "New Order",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "726e3e0a-2266-4faf-a042-e587e7e5562d"
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $json.body;\nconst total = Number(o.total_price);\nconst rate = 0.05; // kapde < ₹1000 par 5% GST\nconst taxable = +(total / (1 + rate)).toFixed(2);\nconst gst = +(total - taxable).toFixed(2);\nconst sameState = (o.shipping_address?.province || '').toLowerCase() === 'delhi';\nreturn [{ json: {\n  order_id: o.name, invoice_no: 'UK-' + new Date().getFullYear() + '-' + String(o.order_number).padStart(5, '0'),\n  customer: o.customer?.first_name + ' ' + (o.customer?.last_name || ''), email: o.email, phone: o.phone,\n  city: o.shipping_address?.city, state: o.shipping_address?.province,\n  items: (o.line_items || []).map((l) => `${l.quantity}× ${l.title}`).join(', '),\n  total, taxable, cgst: sameState ? gst / 2 : 0, sgst: sameState ? gst / 2 : 0, igst: sameState ? 0 : gst,\n  cod: String(o.gateway || '').toLowerCase().includes('cod'), created_at: new Date().toISOString(),\n} }];"
+      },
+      "id": "e0f5cce2-a52b-491d-ad3f-76d39855dd25",
+      "name": "GST + Invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Orders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "64ec3e45-22d5-444c-a87b-04c3b9cf4964",
+      "name": "Orders Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "39369552-838f-4336-a62c-fbf03f852f69",
+              "leftValue": "={{ $('GST + Invoice').item.json.cod }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "752a3a9d-730c-41b1-a5e0-3d40f46710db",
+      "name": "COD?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('GST + Invoice').item.json.email }}",
+        "subject": "=Order {{ $('GST + Invoice').item.json.order_id }} confirm karein 🙏",
+        "emailType": "text",
+        "message": "=Hi {{ $('GST + Invoice').item.json.customer }},\n\nAapka COD order ({{ $('GST + Invoice').item.json.items }}) ₹{{ $('GST + Invoice').item.json.total }} ka mila hai. Confirm karne ke liye is mail par \"YES\" reply karein — 24 ghante mein dispatch ho jayega.\n\n— UrbanKurti",
+        "options": {}
+      },
+      "id": "74d4ee2b-53d6-4d6c-a0d4-a2349a0ee49d",
+      "name": "COD Confirm Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TEAM_CHAT_ID",
+        "text": "=📞 COD verify: {{ $('GST + Invoice').item.json.order_id }}\n{{ $('GST + Invoice').item.json.customer }} · {{ $('GST + Invoice').item.json.phone }} · {{ $('GST + Invoice').item.json.city }}\n₹{{ $('GST + Invoice').item.json.total }}",
+        "additionalFields": {}
+      },
+      "id": "d16a2872-37fc-4386-a5fc-13e5f50a681b",
+      "name": "Team Verify COD",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TEAM_CHAT_ID",
+        "text": "=📦 PACK (prepaid): {{ $('GST + Invoice').item.json.order_id }}\n{{ $('GST + Invoice').item.json.items }}\n→ {{ $('GST + Invoice').item.json.city }}",
+        "additionalFields": {}
+      },
+      "id": "1b8d16fa-6e32-45e1-ae13-43b6fb5e7904",
+      "name": "Team Pack Now",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1040,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {}
+      },
+      "id": "824b605f-9ce8-4f4c-a7af-4af850922cbd",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        400
+      ],
+      "webhookId": "005f9e42-b593-4e74-adc4-ab8fe2be3947"
+    }
+  ],
+  "connections": {
+    "New Order": {
+      "main": [
+        [
+          {
+            "node": "GST + Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GST + Invoice": {
+      "main": [
+        [
+          {
+            "node": "Orders Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Orders Sheet": {
+      "main": [
+        [
+          {
+            "node": "COD?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "COD?": {
+      "main": [
+        [
+          {
+            "node": "COD Confirm Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Team Verify COD",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Team Pack Now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
