@@ -41,7 +41,7 @@ export async function studentCourseStats(userId: string, courseId: string, total
 
 export const fmtDuration = (s: number) => {
   if (s < 60) return `${s}s`;
-  const h = Math.floor(s / 3600); const m = Math.round((s % 3600) / 60);
+  const t = Math.round(s / 60); const h = Math.floor(t / 60); const m = t % 60;
   return h ? `${h}h ${m}m` : `${m}m`;
 };
 

@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { apiUser, istToday } from '@/lib/apiauth';
 import { getCourse, defaultCourseSlug } from '@/lib/courses';
 import { json } from '@/lib/http';
+import { parseUA } from '@/lib/analytics';
 
 const Body = z.object({
   course: z.string().regex(/^[a-z0-9-]{1,60}$/),
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
       create: { userId: user.id, courseId: c.id, lesson, views: isView, seconds: sec },
       update: { views: { increment: isView }, seconds: { increment: sec }, lastSeenAt: now },
     }),
-    ...(isView ? [db.activityEvent.create({ data: { type: 'view', userId: user.id, courseId: c.id, path: lesson } })] : []),
+    ...(isView ? [db.activityEvent.create({ data: { type: 'view', userId: user.id, courseId: c.id, path: lesson, meta: parseUA(req.headers.get('user-agent') || '') } })] : []),
   ]);
   return json({ ok: true });
 }
