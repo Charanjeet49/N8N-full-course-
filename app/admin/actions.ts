@@ -32,6 +32,16 @@ export async function approveUser(fd: FormData) {
   done(id);
 }
 
+/** Manual access hatana: saare courses ka access turant band (login rehta hai, course nahi khulega) */
+export async function removeAccess(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = s(fd, 'id');
+  if (id === admin.id) return;
+  const r = await db.enrollment.updateMany({ where: { userId: id, status: 'ACTIVE' }, data: { status: 'REVOKED' } });
+  await audit(admin.id, 'remove-access', id, { courses: r.count });
+  done(id);
+}
+
 export async function setStatus(fd: FormData) {
   const admin = await requireAdmin();
   const id = s(fd, 'id'); const status = s(fd, 'status');

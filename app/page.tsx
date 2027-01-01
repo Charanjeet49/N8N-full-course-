@@ -18,7 +18,7 @@ export default async function Home() {
   const faqs: [string, string][] = [
     ['Coding aani chahiye?', 'Bilkul nahi. n8n visual tool hai — drag, drop, connect. Jahan thoda code (JavaScript/expressions) aata hai, wahan copy-paste snippets aur Class Mode slides hain.'],
     ['Classes miss ho gayi to?', 'Har din ka lesson page, Class Mode slides, 1-page cheat sheet, notes PDF aur ready workflow JSON dashboard mein hamesha rehta hai.'],
-    ['Access kaise milta hai?', 'Free account banao → team aapko approve karti hai → poora course, projects aur templates khul jaate hain. Day 1–2 abhi free dekho.'],
+    ['Access kaise milta hai?', 'Free account banao → team aapko approve karti hai → poora course, projects aur templates aapke account mein khul jaate hain. Access sirf approved students ko milta hai.'],
     ['Kya isse freelancing / job mil sakti hai?', 'Course mein 15 client-ready projects hain, har ek ke saath pricing aur pitch. Business Track mein 10 industries ke liye ready offers hain.'],
     ['Kaunse tools sikhaoge?', 'n8n, Google Sheets, Gmail, Telegram, WhatsApp, OpenAI/Gemini, AI Agents, RAG, webhooks, APIs, CRM, databases aur production deploy.'],
   ];
@@ -41,7 +41,7 @@ export default async function Home() {
               </h1>
               <p className="mt-6 max-w-xl text-lg text-muted dark:text-slate-400">{m.tagline}. Har din ek live build, Class Mode slides, ready workflows — Hinglish mein, zero coding se.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href="/register" className="a-btn a-btn-primary h-12 px-7 text-base">Free mein shuru karo →</a>
+                <a href="/register" className="a-btn a-btn-primary h-12 px-7 text-base">Account banao →</a>
                 <a href="/day/1" className="a-btn a-btn-ghost h-12 px-7 text-base">▶ Day 1 dekho</a>
               </div>
               <div className="mt-10 flex flex-wrap gap-8">
@@ -194,7 +194,7 @@ export default async function Home() {
           <div id="enroll" className="scroll-mt-24">
             <p className="a-kicker">Enroll</p>
             <h2 className="mt-3 text-3xl font-extrabold tracking-tight">Seat reserve karo — team aapko call karegi</h2>
-            <p className="mt-3 text-muted dark:text-slate-400">Ya seedha <a href="/register" className="font-semibold text-brand-700 underline dark:text-brand-300">free account</a> banao aur Day 1–2 abhi dekho.</p>
+            <p className="mt-3 text-muted dark:text-slate-400">Ya seedha <a href="/register" className="font-semibold text-brand-700 underline dark:text-brand-300">account</a> banao — approve hote hi course khul jayega.</p>
             <div className="a-card mt-8 p-6"><EnrollForm plans={m.pricing.plans.map((p) => p.name)} /></div>
           </div>
           <div id="faq" className="scroll-mt-24">

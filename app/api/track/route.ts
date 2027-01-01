@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { apiUser, istToday } from '@/lib/apiauth';
-import { getCourse, defaultCourseSlug } from '@/lib/courses';
+import { getCourse, defaultCourseSlug, courseAccess, canView, matches } from '@/lib/courses';
 import { json } from '@/lib/http';
 import { parseUA } from '@/lib/analytics';
 
@@ -22,6 +22,8 @@ export async function POST(req: Request) {
   if (!c) return json({ ok: false }, 404);
   const base = course === (await defaultCourseSlug()) ? '' : `/c/${course}`;
   const lesson = (parsed.data.path.startsWith(base) ? parsed.data.path.slice(base.length) : parsed.data.path) || '/';
+  // Access hat gaya ho to tracking bhi band
+  if (!matches(c.freePaths, lesson.replace(/\/class$/, '')) && !canView(await courseAccess(user, c.id))) return json({ ok: false, error: 'locked' }, 403);
   const sec = Math.min(parsed.data.sec, 60);
   const isView = type === 'view' ? 1 : 0;
   const date = istToday();

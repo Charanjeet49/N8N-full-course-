@@ -44,7 +44,7 @@ export default async function CoursePage({ params }: P) {
               <div className="mt-8 flex flex-wrap gap-3">
                 {open ? <a href={link(`/day/${st?.nextDay || 1}`)} className="a-btn a-btn-leaf h-12 px-7">▶ {st?.completedCount ? `Continue · Day ${st.nextDay}` : 'Day 1 se shuru karo'}</a>
                   : user ? <a href="/dashboard" className="a-btn a-btn-leaf h-12 px-7">⏳ Access pending — Dashboard</a>
-                  : <><a href="/register" className="a-btn a-btn-leaf h-12 px-7">Free account banao</a><a href={link('/day/1')} className="a-btn h-12 border border-white/20 bg-white/5 px-7 text-white hover:bg-white/10">▶ Day 1 free dekho</a></>}
+                  : <><a href="/register" className="a-btn a-btn-leaf h-12 px-7">Account banao</a><a href="/login" className="a-btn h-12 border border-white/20 bg-white/5 px-7 text-white hover:bg-white/10">Login</a></>}
               </div>
             </div>
             {st && open && (

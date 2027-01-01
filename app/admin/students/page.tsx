@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import type { Prisma } from '@/lib/generated/prisma/client';
 import { fmtDuration, timeAgo } from '@/lib/stats';
-import { approveUser } from '../actions';
+import { approveUser, removeAccess } from '../actions';
 import { StatusPill } from '../ui';
 
 export const metadata: Metadata = { title: 'Students' };
@@ -56,18 +56,22 @@ export default async function Students({ searchParams }: { searchParams: Promise
       </div>
       <div className="a-card mt-5 overflow-x-auto">
         <table className="a-table min-w-[860px]">
-          <thead><tr><th>Student</th><th>Status</th><th>Courses</th><th>Days done</th><th>Time (7d)</th><th>Last seen</th><th>Joined</th><th /></tr></thead>
+          <thead><tr><th>Student</th><th>Status</th><th>Course access</th><th>Days done</th><th>Time (7d)</th><th>Last seen</th><th>Joined</th><th /></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
                 <td><a href={`/admin/students/${u.id}`} className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-leaf-500 text-xs font-bold text-white">{u.name.slice(0, 2).toUpperCase()}</span><span className="min-w-0"><b className="block truncate">{u.name}</b><small className="block truncate text-xs text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ''}</small></span></a></td>
                 <td><StatusPill status={u.status} role={u.role} /></td>
-                <td className="text-xs">{u.enrollments.map((e) => e.course.title).join(', ') || <span className="text-muted">—</span>}</td>
+                <td className="text-xs">{u.role === 'ADMIN' ? <span className="text-muted">Sab</span> : u.status === 'ACTIVE' && u.enrollments.length ? <span className="a-chip bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">🔓 {u.enrollments.map((e) => e.course.title).join(', ')}</span> : <span className="a-chip bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400">🔒 Access nahi</span>}</td>
                 <td>{u.lessons.length}</td>
                 <td>{fmtDuration(u.daily.reduce((a, b) => a + b.seconds, 0))}</td>
                 <td className="text-xs text-muted">{timeAgo(u.lastSeenAt)}</td>
                 <td className="text-xs text-muted">{u.createdAt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</td>
-                <td className="text-right">{u.status === 'PENDING' ? <form action={approveUser}><input type="hidden" name="id" value={u.id} /><button className="a-btn a-btn-leaf a-btn-sm">✓ Approve</button></form> : <a href={`/admin/students/${u.id}`} className="a-btn a-btn-ghost a-btn-sm">Manage</a>}</td>
+                <td className="text-right"><div className="flex justify-end gap-1.5">
+                  {u.role === 'ADMIN' ? null : u.status === 'ACTIVE' && u.enrollments.length
+                    ? <form action={removeAccess}><input type="hidden" name="id" value={u.id} /><button className="a-btn a-btn-sm border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300" title="Saare course ka access turant band">✕ Access hatao</button></form>
+                    : <form action={approveUser}><input type="hidden" name="id" value={u.id} /><button className="a-btn a-btn-leaf a-btn-sm" title="Approve + n8n course ka access">✓ Access do</button></form>}
+                  <a href={`/admin/students/${u.id}`} className="a-btn a-btn-ghost a-btn-sm">Manage</a></div></td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={8} className="py-10 text-center text-muted">Koi student nahi mila</td></tr>}

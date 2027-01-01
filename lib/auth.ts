@@ -30,6 +30,13 @@ export async function createSession(userId: string) {
   const { ip, userAgent } = await clientInfo();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 864e5);
   await db.session.create({ data: { tokenHash: sha256(token), userId, expiresAt, ip, userAgent } });
+  // Account sharing rokne ke liye: student ek waqt mein sirf MAX_DEVICES (default 2) devices par login reh sakta hai
+  const u = await db.user.findUnique({ where: { id: userId }, select: { role: true } });
+  if (u?.role !== 'ADMIN') {
+    const max = Math.max(1, Number(process.env.MAX_DEVICES) || 2);
+    const old = await db.session.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, skip: max, select: { id: true } });
+    if (old.length) await db.session.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+  }
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
