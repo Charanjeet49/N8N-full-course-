@@ -7,7 +7,7 @@ const nextConfig = {
   },
   poweredByHeader: false,
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: { agentUpgrade: false, turbopackPluginRuntimeStrategy: 'workerThreads' },
   serverExternalPackages: ['@prisma/adapter-mariadb', 'mariadb'],
   async headers() {
     return [
