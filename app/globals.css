@@ -78,3 +78,5 @@
 .content-shell .cbar-btn { border: 1px solid rgb(0 0 0 / .08); background: var(--card, #fff); border-radius: 999px; padding: 6px 12px; font: 600 12px var(--font-sans); cursor: pointer; box-shadow: 0 4px 14px rgb(0 0 0 / .08); color: inherit; }
 .content-shell .progress { top: 64px; }
 @media print { .app-header, .app-footer { display: none !important; } }
+.content-shell main > section:first-child, .content-shell main > .lesson-hero:first-child { padding-top: 56px; }
+@media (max-width: 760px) { .content-shell main > section:first-child { padding-top: 44px; } }

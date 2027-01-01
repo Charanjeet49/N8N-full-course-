@@ -1,10 +1,10 @@
 {
   "name": "adify-lms",
   "version": "1.0.0",
-  "description": "AdifySkills LMS — Next.js (App Router) + TypeScript + Tailwind + Prisma/MySQL. Multi-course, manual approvals, activity tracking, analytics.",
+  "description": "AdifySkills LMS \u2014 Next.js (App Router) + TypeScript + Tailwind + Prisma/MySQL. Multi-course, manual approvals, activity tracking, analytics.",
   "scripts": {
     "dev": "node scripts/content.js && next dev",
-    "build": "node scripts/content.js && prisma generate && next build",
+    "build": "node scripts/content.js && prisma generate && node scripts/migrate.js && next build",
     "start": "next start",
     "postinstall": "prisma generate",
     "content": "node scripts/content.js",
