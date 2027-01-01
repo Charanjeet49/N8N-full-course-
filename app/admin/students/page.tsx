@@ -16,8 +16,13 @@ export default async function Students({ searchParams }: { searchParams: Promise
   const where: Prisma.UserWhereInput = {
     ...(status ? { status } : {}),
     ...(sp.course ? { enrollments: { some: { courseId: sp.course, status: 'ACTIVE' } } } : {}),
-    ...(q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }, { phone: { contains: q } }, { city: { contains: q } }] } : {}),
   };
+  // Search JS mein (Hostinger MySQL par Prisma ka LIKE collation error deta hai)
+  if (q) {
+    const needle = q.toLowerCase();
+    const all = await db.user.findMany({ where, select: { id: true, name: true, email: true, phone: true, city: true } });
+    where.id = { in: all.filter((u) => [u.name, u.email, u.phone, u.city].some((v) => v && v.toLowerCase().includes(needle))).map((u) => u.id) };
+  }
   const since7 = new Date(Date.now() - 7 * 864e5);
   const [rows, total, counts, courses] = await Promise.all([
     db.user.findMany({

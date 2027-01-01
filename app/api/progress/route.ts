@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   });
 
   // Lessons complete + quiz score → analytics tables
-  const existing = await db.lessonProgress.findMany({ where: { userId: user.id, courseId: c.id, lesson: { startsWith: '/day/' } } });
+  const existing = (await db.lessonProgress.findMany({ where: { userId: user.id, courseId: c.id } })).filter((e) => e.lesson.startsWith('/day/'));
   const byLesson = new Map(existing.map((e) => [e.lesson, e]));
   const quiz = new Map<number, number>();
   for (const k of Object.keys(xpMap)) { const m = /^quiz:(\d+):/.exec(k); if (m) quiz.set(+m[1], (quiz.get(+m[1]) || 0) + 1); }
