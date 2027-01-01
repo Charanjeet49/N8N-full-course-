@@ -20,7 +20,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
 // 1) PHP app (config.php, sqlite, lock kabhi export nahi)
-const skip = new Set(['config.php', 'install.lock']);
+const skip = new Set(['DEPLOY.md', 'config.php', 'install.lock']);
 fs.cpSync(path.join(root, 'lms'), out, { recursive: true, filter: (src) => !skip.has(path.basename(src)) && !src.endsWith('.sqlite') });
 
 // 2) static assets
