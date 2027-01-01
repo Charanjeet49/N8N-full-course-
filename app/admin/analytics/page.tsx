@@ -17,16 +17,17 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const range = [7, 30, 90].includes(Number(sp.range)) ? Number(sp.range) : 30;
   const since = new Date(Date.now() - range * DAY);
 
-  const [enrolled, registered, approved, lessonRows, daily, downloads, topXp, hourly] = await Promise.all([
+  const [enrolled, registered, approved, lessonAll, daily, downloads, topXp, hourly] = await Promise.all([
     db.enrollment.count({ where: { courseId: course.id, status: 'ACTIVE' } }),
     db.user.count({ where: { role: 'STUDENT' } }),
     db.user.count({ where: { role: 'STUDENT', status: 'ACTIVE' } }),
-    db.lessonProgress.findMany({ where: { courseId: course.id, lesson: { startsWith: '/day/' } }, select: { userId: true, lesson: true, seconds: true, completedAt: true, quizScore: true, views: true } }),
+    db.lessonProgress.findMany({ where: { courseId: course.id }, select: { userId: true, lesson: true, seconds: true, completedAt: true, quizScore: true, views: true } }),
     db.dailyActivity.findMany({ where: { date: { gte: since } }, select: { date: true, seconds: true, userId: true } }),
     db.activityEvent.groupBy({ by: ['path'], where: { type: 'download', courseId: course.id, createdAt: { gte: since } }, _count: true, orderBy: { _count: { path: 'desc' } }, take: 8 }),
     db.progress.findMany({ where: { courseId: course.id }, orderBy: { xp: 'desc' }, take: 10, include: { user: { select: { name: true, id: true } } } }),
     db.activityEvent.findMany({ where: { type: 'view', createdAt: { gte: since } }, select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50000 }),
   ]);
+  const lessonRows = lessonAll.filter((r) => r.lesson.startsWith('/day/'));
 
   const per = Array.from({ length: total }, (_, i) => {
     const d = i + 1;
