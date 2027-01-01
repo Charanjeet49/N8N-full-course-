@@ -1,0 +1,252 @@
+{
+  "name": "Project — AI Meeting Notes → Action Items",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — AI Meeting Notes → Action Items\nProject 10 · Intermediate · Any business\n\n**Setup:**\n- Connect: OpenAI API key\n- Connect: Gmail (Google OAuth)\n- Connect: Google Sheets (Google OAuth)\n- \"Tasks\" tab — meeting, task, owner, due, status\n\nCourse: /projects/meeting-notes-ai",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "bb10c036-c036-4ccd-a12a-349221125315",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Meeting notes banao",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Title",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Attendees (comma emails)",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Transcript",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7c2207be-0868-495d-aae1-2e6a34a1874a",
+      "name": "Meeting Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "94e05feb-0261-4b71-a064-6c3e22779e5e"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Meeting: {{ $json.Title }}\nTranscript:\n{{ $json.Transcript.slice(0, 12000) }}\n\nSimple Hinglish mein: 5 line summary, decisions list, aur action items (task, owner ka naam, due date agar bola gaya).",
+        "hasOutputParser": true
+      },
+      "id": "3b3fd9cf-db40-48c3-ac12-c96b952d2d53",
+      "name": "Summarise",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "aed0dba9-6a18-45e8-a151-c355fa1f3595",
+      "name": "Notes Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"summary\": \"...\",\n  \"decisions\": [\"...\"],\n  \"tasks\": [{ \"task\": \"Proposal bhejna\", \"owner\": \"Riya\", \"due\": \"2026-12-05\" }]\n}"
+      },
+      "id": "00d97e19-5bba-4589-a7a1-21e1bc47753a",
+      "name": "Notes JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        310,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $json.output; const f = $('Meeting Form').first().json;\nconst rows = o.tasks.map((t) => `<tr><td>${t.task}</td><td>${t.owner || '-'}</td><td>${t.due || '-'}</td></tr>`).join('');\nconst html = `<h2>📝 ${f.Title}</h2><p>${o.summary}</p><h3>✅ Decisions</h3><ul>${o.decisions.map((d) => `<li>${d}</li>`).join('')}</ul><h3>📌 Action items</h3><table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\"><tr><th>Task</th><th>Owner</th><th>Due</th></tr>${rows}</table>`;\nreturn [{ json: { html, to: f['Attendees (comma emails)'], title: f.Title, tasks: o.tasks } }];"
+      },
+      "id": "89b4a49f-c296-4ab9-a361-d004fa220590",
+      "name": "Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "=📝 Notes: {{ $json.title }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "dd9e1dd8-e7e3-4bbe-a60f-6061d22dcdc3",
+      "name": "Email Attendees",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $('Build Email').first().json;\nreturn b.tasks.map((t) => ({ json: { meeting: b.title, ...t, status: 'open' } }));"
+      },
+      "id": "de30762c-e323-4819-acb0-1ffb006f1b8b",
+      "name": "Split Tasks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tasks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "60565d95-0f81-4438-a7bf-713f496c99f0",
+      "name": "Tasks Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Meeting Form": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notes Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarise",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notes JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Summarise",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Build Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Email": {
+      "main": [
+        [
+          {
+            "node": "Email Attendees",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Tasks": {
+      "main": [
+        [
+          {
+            "node": "Tasks Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

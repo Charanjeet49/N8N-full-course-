@@ -1,0 +1,396 @@
+// ============================================================
+//  PRACTICAL PROJECTS — 15 real-client projects (portfolio + freelancing)
+//  Har project: client ki kahani, result, steps, ready n8n JSON, upgrade ideas, bechne ka tareeka.
+//  Workflow spec format wahi hai jo src/builds.js ka (src/wf.js banata hai).
+// ============================================================
+const { B, LC, fields, op, ifp, switchp, rl, sheet, model, buildWorkflow } = require('./wf');
+
+const P = (o) => o;
+const RAW = [
+  // ---------------- BEGINNER ----------------
+  P({
+    slug: 'clinic-review-booster', name: 'Clinic Google Review Booster', level: 'Beginner', industry: 'Healthcare', hours: 1.5, days: [1, 2],
+    tagline: 'Visit ke baad patient ko thank-you + Google review link — reviews 3x.',
+    story: 'Dr. Mehta ki dental clinic mein roz 25 patient aate hain, par Google par sirf 40 reviews hain. Receptionist review maangna bhool jaati hai.',
+    result: 'Receptionist sirf 10 second ka form bharti hai — patient ko turant personal thank-you email + review link jaata hai, aur sab Sheet mein log hota hai.',
+    price: '₹4,000 – ₹8,000 setup', pitch: 'Sir, har mahine 50 naye Google reviews — bina kisi se maange. Receptionist ka kaam 10 second.',
+    tools: ['n8n Form', 'Gmail', 'Google Sheets'],
+    steps: [['Form banao', 'Patient name, email, treatment — 3 fields ka n8n Form Trigger.'], ['Message personal banao', 'Edit Fields mein first name nikaalo aur review link rakho.'], ['Email bhejo', 'Gmail node: subject mein naam, body mein review link button.'], ['Log karo', 'Sheets mein date + patient + status "review asked".'], ['Test', 'Apne email se form bharo, inbox dekho.']],
+    extend: ['WhatsApp par bhi bhejo (Day 11)', '3 din baad reminder agar review nahi aaya (Wait node)', 'Negative feedback private form par bhejo, positive Google par'],
+    spec: {
+      nodes: [
+        ['Visit Done Form', B('formTrigger'), 2.2, { formTitle: 'Visit complete — review request', formFields: { values: [{ fieldLabel: 'Patient Name', requiredField: true }, { fieldLabel: 'Email', fieldType: 'email', requiredField: true }, { fieldLabel: 'Treatment', fieldType: 'dropdown', fieldOptions: { values: [{ option: 'Cleaning' }, { option: 'Filling' }, { option: 'Root Canal' }, { option: 'Braces' }] } }] }, options: {} }],
+        ['Personalise', B('set'), 3.4, { ...fields([['first_name', "={{ $json['Patient Name'].split(' ')[0] }}"], ['review_link', 'https://g.page/r/YOUR_REVIEW_LINK/review'], ['sent_at', '={{ $now.toFormat("yyyy-MM-dd HH:mm") }}']]), includeOtherFields: true }],
+        ['Thank-you Email', B('gmail'), 2.1, { sendTo: '={{ $json.Email }}', subject: '=Thank you {{ $json.first_name }} 🙏 — aapka experience kaisa raha?', emailType: 'html', message: '=<p>Namaste {{ $json.first_name }},</p><p>Aaj clinic aane ke liye dhanyavaad. Aapki {{ $json.Treatment }} achhi rahi hogi 😊</p><p>Agar 30 second ho to Google par review likh dijiye — isse doosre patients ko madad milti hai:</p><p><a href="{{ $json.review_link }}" style="background:#4c1d95;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">⭐ Review likho</a></p><p>— Team Smile Dental</p>', options: {} }],
+        ['Review Log', B('googleSheets'), 4.5, sheet('append', 'Reviews')],
+      ],
+      links: ['Visit Done Form>Personalise', 'Personalise>Thank-you Email', 'Personalise>Review Log'],
+      setup: ['"Reviews" tab banao — headers: Patient Name, Email, Treatment, first_name, review_link, sent_at', 'Personalise node mein apna Google review link daalo (Google Business Profile → Ask for reviews)'],
+      test: ['Form ka Test URL kholo, apna email daalo', 'Inbox mein email aur Sheet mein row check karo'],
+    },
+  }),
+  P({
+    slug: 'birthday-wisher', name: 'Customer Birthday Wisher + Coupon', level: 'Beginner', industry: 'Retail', hours: 1.5, days: [1, 3, 4],
+    tagline: 'Roz subah birthday wale customers ko personal wish + coupon code.',
+    story: 'Sharma Sweets ke paas 2,000 customers ki list hai (naam, email, birthday). Birthday offer se repeat sale badhti hai, par roz list kaun dekhe?',
+    result: 'Har subah 9 baje workflow Sheet padhta hai, aaj ke birthday wale nikaalta hai aur unhe unique coupon ke saath email bhejta hai.',
+    price: '₹3,000 – ₹6,000 + ₹500/month', pitch: 'Har customer ko uske birthday par apne aap wish + 10% coupon. Repeat sale pakki.',
+    tools: ['Schedule', 'Google Sheets', 'Code', 'Gmail'],
+    steps: [['Schedule lagao', 'Roz 9 AM ka Schedule Trigger.'], ['Customers padho', 'Sheets → Get rows from "Customers" tab.'], ['Aaj ka birthday filter', 'Code node: dd-MM match karo, coupon code banao.'], ['Wish bhejo', 'Gmail: naam + coupon + expiry.'], ['Test', 'Sheet mein apna birthday aaj ka daalo, Test workflow dabao.']],
+    extend: ['WhatsApp template message (Day 11)', 'Anniversary bhi add karo', 'Coupon use hua ya nahi — Sheet mein track'],
+    spec: {
+      nodes: [
+        ['Every Day 9 AM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ triggerAtHour: 9 }] } }],
+        ['Get Customers', B('googleSheets'), 4.5, sheet('read', 'Customers')],
+        ['Today Birthdays', B('code'), 2, { jsCode: "// birthday column format: YYYY-MM-DD ya DD-MM\nconst now = new Date();\nconst dd = String(now.getDate()).padStart(2, '0');\nconst mm = String(now.getMonth() + 1).padStart(2, '0');\nconst out = [];\nfor (const item of $input.all()) {\n  const b = String(item.json.birthday || '');\n  const [x, y, z] = b.split(/[-/]/);\n  const match = z ? (y === mm && z.padStart(2, '0') === dd) : (x.padStart(2, '0') === dd && y === mm);\n  if (match && item.json.email) {\n    const code = 'BDAY' + String(item.json.name || 'X').slice(0, 3).toUpperCase() + dd;\n    out.push({ json: { ...item.json, first_name: String(item.json.name).split(' ')[0], coupon: code } });\n  }\n}\nreturn out;" }],
+        ['Birthday Email', B('gmail'), 2.1, { sendTo: '={{ $json.email }}', subject: '=🎂 Happy Birthday {{ $json.first_name }}! Aapke liye ek gift', emailType: 'html', message: '=<h2>Happy Birthday {{ $json.first_name }}! 🎉</h2><p>Aapke special din par Sharma Sweets ki taraf se <b>10% OFF</b>.</p><p>Coupon code: <b style="font-size:20px">{{ $json.coupon }}</b></p><p>7 din tak valid. Shop par code batayein 😊</p>', options: {} }],
+      ],
+      links: ['Every Day 9 AM>Get Customers', 'Get Customers>Today Birthdays', 'Today Birthdays>Birthday Email'],
+      setup: ['"Customers" tab banao — headers: name, email, birthday (YYYY-MM-DD)', 'Sheet ID dono jagah paste karo'],
+      test: ['Sheet mein ek row aaj ki date wali birthday ke saath daalo', 'Test workflow → inbox check karo'],
+    },
+  }),
+  P({
+    slug: 'fee-reminder-bot', name: 'Coaching Fee Reminder Bot', level: 'Beginner', industry: 'Education', hours: 2, days: [1, 4, 5],
+    tagline: 'Due date se 3 din pehle parents ko polite reminder + owner ko summary.',
+    story: 'Bright Future Coaching ke 180 students hain. Har mahine 40-50 parents fees late karte hain aur owner khud call karta hai.',
+    result: 'Roz 10 baje Sheet check hoti hai — jinki fees 3 din mein due hai ya overdue hai unhe reminder email jaata hai, aur owner ko Telegram par total pending ka summary.',
+    price: '₹5,000 – ₹10,000', pitch: 'Fees follow-up ka pura kaam automatic. Aapko sirf Telegram par roz ek summary.',
+    tools: ['Schedule', 'Google Sheets', 'IF', 'Gmail', 'Telegram'],
+    steps: [['Schedule', 'Roz 10 AM.'], ['Fees sheet padho', 'Sheets → "Fees" tab rows.'], ['Due calculate', 'Code: days_left nikaalo, sirf unpaid rakho.'], ['IF: 3 din ya kam?', 'True → reminder email.'], ['Owner summary', 'Code se total → Telegram.']],
+    extend: ['Razorpay payment link email mein (Day 13)', 'Paid hote hi Sheet auto-update (webhook)', 'Overdue 7+ din → owner ko call list'],
+    spec: {
+      nodes: [
+        ['Every Day 10 AM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ triggerAtHour: 10 }] } }],
+        ['Get Fees', B('googleSheets'), 4.5, sheet('read', 'Fees')],
+        ['Days Left', B('code'), 2, { jsCode: "const today = new Date(); today.setHours(0,0,0,0);\nreturn $input.all()\n  .filter((i) => String(i.json.status).toLowerCase() !== 'paid')\n  .map((i) => {\n    const due = new Date(i.json.due_date);\n    const days_left = Math.round((due - today) / 86400000);\n    return { json: { ...i.json, days_left } };\n  });" }],
+        ['Due Soon?', B('if'), 2.2, ifp([['={{ $json.days_left }}', op('number', 'lte'), 3]])],
+        ['Parent Reminder', B('gmail'), 2.1, { sendTo: '={{ $json.parent_email }}', subject: "={{ $json.days_left < 0 ? '⚠️ Fee overdue' : '🔔 Fee reminder' }} — {{ $json.student }}", emailType: 'text', message: "=Namaste,\n\n{{ $json.student }} ki ₹{{ $json.amount }} fees {{ $json.days_left < 0 ? ($json.days_left * -1) + ' din se overdue hai' : $json.days_left + ' din mein due hai' }} (due date: {{ $json.due_date }}).\n\nPay karne ke baad is mail ka reply kar dein. Dhanyavaad 🙏\n— Bright Future Coaching", options: {} }],
+        ['Owner Summary', B('code'), 2, { jsCode: "const all = $('Days Left').all();\nconst soon = all.filter((i) => i.json.days_left <= 3);\nconst total = soon.reduce((a, i) => a + Number(i.json.amount || 0), 0);\nconst overdue = soon.filter((i) => i.json.days_left < 0).length;\nreturn [{ json: { text: `💰 Fee update\\nReminders bheje: ${soon.length}\\nOverdue: ${overdue}\\nPending amount: ₹${total.toLocaleString('en-IN')}` } }];" }],
+        ['Telegram Owner', B('telegram'), 1.2, { chatId: 'YOUR_TELEGRAM_CHAT_ID', text: '={{ $json.text }}', additionalFields: {} }],
+      ],
+      links: ['Every Day 10 AM>Get Fees', 'Get Fees>Days Left', 'Days Left>Due Soon?', 'Due Soon?>Parent Reminder:0', 'Days Left>Owner Summary', 'Owner Summary>Telegram Owner'],
+      setup: ['"Fees" tab — headers: student, parent_email, amount, due_date (YYYY-MM-DD), status', 'Telegram chat ID @userinfobot se lo'],
+      test: ['Ek row ki due_date kal ki rakho, status khaali', 'Test workflow → email + Telegram summary dekho'],
+    },
+  }),
+  P({
+    slug: 'daily-sales-telegram', name: 'Shop Daily Sales Report on Telegram', level: 'Beginner', industry: 'Retail', hours: 1.5, days: [3, 7],
+    tagline: 'Raat 9 baje owner ke phone par aaj ki sale, top item aur cash vs UPI.',
+    story: 'Gupta Electronics ke 2 counters hain. Owner har raat staff ko call karke poochta hai "aaj kitna hua?"',
+    result: 'Staff Sheet mein bill likhta hai (ya POS export). Raat 9 baje n8n total, bills, top product aur payment split nikaal ke owner ko Telegram karta hai.',
+    price: '₹3,000 – ₹7,000', pitch: 'Dukaan par ho ya nahi — roz raat 9 baje phone par poora hisaab.',
+    tools: ['Schedule', 'Google Sheets', 'Code', 'Telegram'],
+    steps: [['Schedule', 'Roz 9 PM.'], ['Aaj ke bills', 'Sheets → "Sales" rows.'], ['Report banao', 'Code: aaj ki date filter, total, top item, UPI/cash.'], ['Telegram', 'Owner ko formatted message.']],
+    extend: ['Weekly PDF report (Convert to File)', 'Kal se compare karo (+/- %)', 'Low stock alert bhi jodo'],
+    spec: {
+      nodes: [
+        ['Every Day 9 PM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ triggerAtHour: 21 }] } }],
+        ['Get Sales', B('googleSheets'), 4.5, sheet('read', 'Sales')],
+        ['Build Report', B('code'), 2, { jsCode: "const today = new Date().toISOString().slice(0, 10);\nconst rows = $input.all().map((i) => i.json).filter((r) => String(r.date).slice(0, 10) === today);\nconst total = rows.reduce((a, r) => a + Number(r.amount || 0), 0);\nconst byItem = {}; const byMode = {};\nfor (const r of rows) { byItem[r.item] = (byItem[r.item] || 0) + Number(r.amount || 0); byMode[r.mode || 'cash'] = (byMode[r.mode || 'cash'] || 0) + Number(r.amount || 0); }\nconst top = Object.entries(byItem).sort((a, b) => b[1] - a[1])[0] || ['—', 0];\nconst modes = Object.entries(byMode).map(([m, v]) => `${m}: ₹${v.toLocaleString('en-IN')}`).join(' · ');\nreturn [{ json: { text: `📊 Aaj ki sale (${today})\\n💰 Total: ₹${total.toLocaleString('en-IN')}\\n🧾 Bills: ${rows.length}\\n🏆 Top: ${top[0]} (₹${top[1].toLocaleString('en-IN')})\\n💳 ${modes || 'No sales'}` } }];" }],
+        ['Send to Owner', B('telegram'), 1.2, { chatId: 'YOUR_TELEGRAM_CHAT_ID', text: '={{ $json.text }}', additionalFields: {} }],
+      ],
+      links: ['Every Day 9 PM>Get Sales', 'Get Sales>Build Report', 'Build Report>Send to Owner'],
+      setup: ['"Sales" tab — headers: date (YYYY-MM-DD), item, amount, mode (cash/upi/card)'],
+      test: ['Aaj ki date ke 3-4 rows daalo', 'Test workflow → Telegram par report'],
+    },
+  }),
+  P({
+    slug: 'website-uptime-ssl', name: 'Client Website Uptime Watchdog', level: 'Beginner', industry: 'Agency', hours: 1, days: [7, 19],
+    tagline: 'Har 10 minute client websites check — down hui to turant alert.',
+    story: 'Aapki agency 12 clients ki websites sambhalti hai. Site down hoti hai to pata client ke gusse wale call se chalta hai.',
+    result: 'Har 10 minute n8n saari sites ping karta hai. Koi down ho ya 3 second se slow ho to Telegram alert — client se pehle aapko pata.',
+    price: '₹1,000 – ₹2,000 per site / month (monitoring retainer)', pitch: 'Aapki website down hui to client se pehle humein pata chalega — 24×7 monitoring.',
+    tools: ['Schedule', 'Code', 'HTTP Request', 'IF', 'Telegram'],
+    steps: [['Har 10 min', 'Schedule Trigger interval.'], ['Sites list', 'Code node mein URLs (ya Sheet).'], ['Ping', 'HTTP Request: full response, never error.'], ['IF down/slow', 'status != 200 ya time > 3000ms.'], ['Alert', 'Telegram mein site + status.']],
+    extend: ['Sheet mein uptime % log', 'Site wapas up hone par "recovered" message', 'Client ko monthly uptime report email'],
+    spec: {
+      nodes: [
+        ['Every 10 Minutes', B('scheduleTrigger'), 1.2, { rule: { interval: [{ field: 'minutes', minutesInterval: 10 }] } }],
+        ['Sites List', B('code'), 2, { jsCode: "// Apni client sites yahan likho\nconst sites = ['https://example.com', 'https://n8n.io'];\nreturn sites.map((url) => ({ json: { url, started: Date.now() } }));" }],
+        ['Ping Site', B('httpRequest'), 4.2, { url: '={{ $json.url }}', options: { response: { response: { fullResponse: true, neverError: true } }, timeout: 10000 } }, { alwaysOutputData: true, onError: 'continueRegularOutput' }],
+        ['Check', B('code'), 2, { jsCode: "return $input.all().map((i, k) => {\n  const src = $('Sites List').all()[k].json;\n  const ms = Date.now() - src.started;\n  const code = i.json.statusCode || 0;\n  return { json: { url: src.url, code, ms, down: code < 200 || code >= 400, slow: ms > 3000 } };\n});" }],
+        ['Down or Slow?', B('if'), 2.2, ifp([['={{ $json.down || $json.slow }}', op('boolean', 'true')]])],
+        ['Alert', B('telegram'), 1.2, { chatId: 'YOUR_TELEGRAM_CHAT_ID', text: "={{ $json.down ? '🔴 DOWN' : '🐢 SLOW' }}: {{ $json.url }}\nStatus: {{ $json.code }} · {{ $json.ms }} ms", additionalFields: {} }],
+      ],
+      links: ['Every 10 Minutes>Sites List', 'Sites List>Ping Site', 'Ping Site>Check', 'Check>Down or Slow?', 'Down or Slow?>Alert:0'],
+      setup: ['Sites List node mein apni URLs daalo'],
+      test: ['Ek galat URL (https://example.invalid) list mein daalo', 'Test workflow → Telegram alert aana chahiye'],
+    },
+  }),
+
+  // ---------------- INTERMEDIATE ----------------
+  P({
+    slug: 'realestate-ai-lead-qualifier', name: 'Real Estate AI Lead Qualifier', level: 'Intermediate', industry: 'Real Estate', hours: 3, days: [5, 8, 12, 17],
+    tagline: 'Enquiry message se AI budget, location, timeline nikaale — Hot lead turant agent ke phone par.',
+    story: 'Skyline Realty ko Facebook ads se roz 60 enquiries aati hain — "2BHK chahiye Noida mein" jaisi. Agents sab ko same priority dete hain, hot buyers chhoot jaate hain.',
+    result: 'Har enquiry webhook se aati hai, AI message se budget / location / BHK / timeline nikaalta hai, score deta hai. Hot lead → agent ko Telegram 30 second mein. Sab CRM Sheet mein.',
+    price: '₹12,000 – ₹25,000', pitch: 'Har lead ka budget aur urgency AI batayega — aapke agents sirf serious buyers ko call karenge.',
+    tools: ['Webhook', 'Information Extractor', 'OpenAI', 'Code', 'Switch', 'Sheets', 'Telegram'],
+    steps: [['Webhook', 'POST /property-lead (Facebook Lead Ads / website form yahan bhejo).'], ['AI extraction', 'Information Extractor: budget_lakh, location, bhk, timeline_months.'], ['Score', 'Code: budget + timeline se 0-100 score.'], ['Switch', 'hot ≥ 70, warm ≥ 40, baaki cold.'], ['Hot alert', 'Telegram agent ko.'], ['CRM', 'Sab leads Sheet mein.']],
+    extend: ['Hot lead ko WhatsApp auto-reply + site visit slot (Day 9)', 'Warm leads ko 3-email drip (Day 11)', 'Weekly source-wise report'],
+    spec: {
+      nodes: [
+        ['Property Lead', B('webhook'), 2, { httpMethod: 'POST', path: 'property-lead', options: {} }],
+        ['Extract Needs', LC('informationExtractor'), 1, { text: '=Name: {{ $json.body.name }}\nMessage: {{ $json.body.message }}', schemaType: 'fromJson', jsonSchemaExample: '{\n  "budget_lakh": 85,\n  "location": "Noida Sector 150",\n  "bhk": 2,\n  "timeline_months": 3,\n  "purpose": "self-use"\n}', options: { systemPromptTemplate: 'Tum real estate assistant ho. Message se sirf yeh fields nikaalo. "1 cr" = 100 lakh. Jo na mile use null rakho.' } }],
+        ['Extractor Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Score Lead', B('code'), 2, { jsCode: "const lead = $('Property Lead').first().json.body;\nreturn $input.all().map((i) => {\n  const o = i.json.output || {};\n  let score = 20;\n  if (o.budget_lakh >= 50) score += 30; else if (o.budget_lakh) score += 15;\n  if (o.timeline_months != null && o.timeline_months <= 3) score += 30; else if (o.timeline_months <= 6) score += 15;\n  if (o.location) score += 10;\n  if (lead.phone) score += 10;\n  return { json: { name: lead.name, phone: lead.phone, message: lead.message, ...o, score, received_at: new Date().toISOString() } };\n});" }],
+        ['Route', B('switch'), 3.2, switchp([['hot', [['={{ $json.score }}', op('number', 'gte'), 70]]], ['warm', [['={{ $json.score }}', op('number', 'gte'), 40]]], ['cold', [['={{ $json.score }}', op('number', 'lt'), 40]]]])],
+        ['Hot → Agent', B('telegram'), 1.2, { chatId: 'YOUR_AGENT_CHAT_ID', text: '=🔥 HOT LEAD ({{ $json.score }})\n👤 {{ $json.name }} · 📞 {{ $json.phone }}\n🏠 {{ $json.bhk }}BHK · {{ $json.location }}\n💰 ₹{{ $json.budget_lakh }} lakh · ⏱ {{ $json.timeline_months }} months\n\n"{{ $json.message }}"', additionalFields: {} }],
+        ['CRM Sheet', B('googleSheets'), 4.5, sheet('append', 'Leads')],
+      ],
+      links: ['Property Lead>Extract Needs', 'Extractor Model~Extract Needs:ai_languageModel', 'Extract Needs>Score Lead', 'Score Lead>Route', 'Route>Hot → Agent:0', 'Score Lead>CRM Sheet'],
+      setup: ['"Leads" tab — headers: name, phone, message, budget_lakh, location, bhk, timeline_months, purpose, score, received_at'],
+      test: ['Webhook node → Listen for test event', 'Neeche wala curl/Postman se bhejo'],
+      sample: { curl: 'property-lead', json: { name: 'Amit Verma', phone: '9811122233', message: 'Hi, 2BHK chahiye Noida 150 ke paas, budget 90 lakh tak, 2 mahine mein shift karna hai' } },
+    },
+  }),
+  P({
+    slug: 'ai-resume-screener', name: 'AI Resume Screener for HR', level: 'Intermediate', industry: 'HR / Recruitment', hours: 3, days: [3, 12, 17],
+    tagline: 'Candidate PDF upload kare — AI job ke against score kare, shortlist ko interview mail.',
+    story: 'TechNova ko ek job post par 300 resumes aaye. HR ek resume par 4 minute lagati hai — 20 ghante ka kaam.',
+    result: 'Candidate form par resume PDF upload karta hai. AI skills, experience aur fit score nikaalta hai, Sheet mein ranking banti hai, aur 70+ score walon ko interview invite chala jaata hai.',
+    price: '₹15,000 – ₹30,000', pitch: '300 resumes ko 10 minute mein rank karo — HR sirf top 20 se baat kare.',
+    tools: ['n8n Form', 'Extract from File', 'Basic LLM Chain', 'Structured Parser', 'Sheets', 'IF', 'Gmail'],
+    steps: [['Apply form', 'Name, email, resume (PDF file field).'], ['PDF → text', 'Extract from File: PDF operation.'], ['AI scoring', 'LLM Chain + JSON parser: score, skills, years, summary.'], ['Sheet', 'Har candidate ki row.'], ['IF score ≥ 70', 'True → interview email.']],
+    extend: ['Calendly/Google Calendar slot link', 'Reject mail politely (false branch)', 'Job description Sheet se padho — multiple jobs'],
+    spec: {
+      nodes: [
+        ['Apply Form', B('formTrigger'), 2.2, { formTitle: 'Apply: Digital Marketing Executive', formFields: { values: [{ fieldLabel: 'Name', requiredField: true }, { fieldLabel: 'Email', fieldType: 'email', requiredField: true }, { fieldLabel: 'resume', fieldType: 'file', acceptFileTypes: '.pdf', multipleFiles: false, requiredField: true }] }, options: {} }],
+        ['Resume to Text', B('extractFromFile'), 1, { operation: 'pdf', binaryPropertyName: 'resume', options: {} }],
+        ['Score Resume', LC('chainLlm'), 1.5, { promptType: 'define', text: "=Job: Digital Marketing Executive. Must have: SEO, Meta Ads, Google Analytics, content writing. 1-3 years.\n\nResume:\n{{ $json.text.slice(0, 6000) }}\n\nCandidate ko 0-100 score do. Sirf resume mein likhi baaton par.", hasOutputParser: true }],
+        ['Score Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Score JSON', LC('outputParserStructured'), 1.2, { jsonSchemaExample: '{\n  "score": 78,\n  "years": 2,\n  "matched_skills": ["SEO", "Meta Ads"],\n  "missing_skills": ["Google Analytics"],\n  "summary": "2 saal ka agency experience, strong in ads"\n}' }],
+        ['Candidate Row', B('set'), 3.4, fields([['name', "={{ $('Apply Form').item.json.Name }}"], ['email', "={{ $('Apply Form').item.json.Email }}"], ['score', '={{ $json.output.score }}', 'number'], ['years', '={{ $json.output.years }}'], ['matched', "={{ $json.output.matched_skills.join(', ') }}"], ['missing', "={{ $json.output.missing_skills.join(', ') }}"], ['summary', '={{ $json.output.summary }}']])],
+        ['Ranking Sheet', B('googleSheets'), 4.5, sheet('append', 'Candidates')],
+        ['Shortlist?', B('if'), 2.2, ifp([['={{ $json.score }}', op('number', 'gte'), 70]])],
+        ['Interview Invite', B('gmail'), 2.1, { sendTo: '={{ $json.email }}', subject: '=Interview invite — Digital Marketing Executive', emailType: 'text', message: '=Hi {{ $json.name }},\n\nAapka profile humein pasand aaya 🎉 Agle hafte 20 minute ki call ke liye apna time reply karein.\n\n— HR, TechNova', options: {} }],
+      ],
+      links: ['Apply Form>Resume to Text', 'Resume to Text>Score Resume', 'Score Model~Score Resume:ai_languageModel', 'Score JSON~Score Resume:ai_outputParser', 'Score Resume>Candidate Row', 'Candidate Row>Ranking Sheet', 'Candidate Row>Shortlist?', 'Shortlist?>Interview Invite:0'],
+      setup: ['"Candidates" tab — headers: name, email, score, years, matched, missing, summary', 'Score Resume prompt mein apni job ki requirements likho'],
+      test: ['Form Test URL → apna/koi sample resume PDF upload', 'Sheet mein score + email check karo'],
+    },
+  }),
+  P({
+    slug: 'restaurant-telegram-ai-waiter', name: 'Restaurant AI Waiter Bot (Telegram)', level: 'Intermediate', industry: 'Restaurant', hours: 3, days: [9, 15],
+    tagline: 'Menu, timing, table booking ke sawaal — AI bot Sheet se jawab de aur booking likhe.',
+    story: 'Spice Route restaurant ko roz 100+ messages aate hain: "aaj khule ho?", "veg thali kitne ki?", "4 logon ki table 8 baje?". Manager sab ka jawab deta hai.',
+    result: 'Telegram bot AI Agent hai: menu Sheet se price batata hai, booking Sheet mein table reserve likhta hai, aur pichhli baat yaad rakhta hai.',
+    price: '₹15,000 – ₹35,000 + ₹1,500/month', pitch: 'Aapka 24×7 AI waiter — menu batata hai, table book karta hai, kabhi chhutti nahi leta.',
+    tools: ['Telegram Trigger', 'AI Agent', 'OpenAI', 'Memory', 'Sheets Tool'],
+    steps: [['Telegram trigger', 'Bot banao BotFather se.'], ['AI Agent + system prompt', 'Timing, rules, tone Hinglish.'], ['Menu tool', 'Sheets Tool → "Menu" tab read.'], ['Booking tool', 'Sheets Tool → "Bookings" append ($fromAI).'], ['Memory', 'Chat ID ke hisaab se 10 messages.'], ['Reply', 'Telegram send.']],
+    extend: ['Booking ke baad manager ko alert', 'WhatsApp par shift karo', 'Order + UPI link (Day 13)'],
+    spec: {
+      nodes: [
+        ['Guest Message', B('telegramTrigger'), 1.1, { updates: ['message'], additionalFields: {} }],
+        ['AI Waiter', LC('agent'), 1.7, { promptType: 'define', text: '={{ $json.message.text }}', options: { systemMessage: "=Tum 'Spice Route' restaurant ke friendly AI waiter ho. Aaj: {{ $now.toFormat('cccc, dd LLL HH:mm') }}.\nTiming: 12 PM – 11 PM, Monday band.\nRules:\n- Menu/price ke liye hamesha Menu tool dekho, andaaza mat lagao.\n- Table booking ke liye naam, log, date, time poochho — phir Booking tool se likho aur confirm karo.\n- Jawab chhota, Hinglish, 1 emoji max." } }],
+        ['Chat Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Memory', LC('memoryBufferWindow'), 1.3, { sessionIdType: 'customKey', sessionKey: "={{ $('Guest Message').item.json.message.chat.id }}", contextWindowLength: 10 }],
+        ['Menu', B('googleSheetsTool'), 4.5, { ...sheet('read', 'Menu'), descriptionType: 'manual', toolDescription: 'Restaurant ka menu: item, category, price, veg (yes/no). Price ya item ke sawaal par use karo.' }],
+        ['Book Table', B('googleSheetsTool'), 4.5, { operation: 'append', documentId: rl('PASTE_YOUR_GOOGLE_SHEET_ID'), sheetName: rl('Bookings', 'name'), columns: { mappingMode: 'defineBelow', value: { name: "={{ $fromAI('name', 'guest name') }}", people: "={{ $fromAI('people', 'number of guests') }}", date: "={{ $fromAI('date', 'YYYY-MM-DD') }}", time: "={{ $fromAI('time', 'HH:mm 24h') }}", booked_at: '={{ $now.toISO() }}' }, matchingColumns: [], schema: [] }, options: {}, descriptionType: 'manual', toolDescription: 'Table booking likhta hai. Sirf tab use karo jab naam, log, date aur time teeno pata ho.' }],
+        ['Reply', B('telegram'), 1.2, { chatId: "={{ $('Guest Message').item.json.message.chat.id }}", text: '={{ $json.output }}', additionalFields: {} }],
+      ],
+      links: ['Guest Message>AI Waiter', 'Chat Model~AI Waiter:ai_languageModel', 'Memory~AI Waiter:ai_memory', 'Menu~AI Waiter:ai_tool', 'Book Table~AI Waiter:ai_tool', 'AI Waiter>Reply'],
+      setup: ['"Menu" tab — item, category, price, veg', '"Bookings" tab — name, people, date, time, booked_at', 'Workflow Active karo (Telegram trigger ke liye zaroori)'],
+      test: ['Bot ko likho: "veg thali kitne ki hai?"', 'Phir: "kal 8 baje 4 logon ki table, naam Rohit"', 'Bookings sheet check karo'],
+    },
+  }),
+  P({
+    slug: 'linkedin-post-scheduler', name: 'Agency Social Post Scheduler', level: 'Intermediate', industry: 'Agency', hours: 2.5, days: [4, 11, 22],
+    tagline: 'Content calendar Sheet se roz ka post LinkedIn par — aur status "posted".',
+    story: 'PixelCraft agency ka content calendar Google Sheet mein hai. Har subah koi manually copy-paste karke post karta hai — kabhi bhool jaata hai.',
+    result: 'Roz 10 baje n8n Sheet se aaj ki date wale "ready" posts uthata hai, LinkedIn par publish karta hai aur Sheet mein status + time update karta hai.',
+    price: '₹6,000 – ₹12,000', pitch: 'Calendar Sheet mein likho, baaki posting apne aap — kabhi miss nahi.',
+    tools: ['Schedule', 'Sheets', 'Code', 'LinkedIn', 'Sheets (update)'],
+    steps: [['Schedule', 'Roz 10 AM.'], ['Calendar padho', 'Sheets → "Calendar".'], ['Aaj ke ready posts', 'Code filter: date = today, status = ready.'], ['LinkedIn post', 'Text + (optional) link.'], ['Status update', 'Append or update (match id) → posted.']],
+    extend: ['AI se caption improve (Day 12)', 'Instagram/Facebook bhi (Meta Graph API via HTTP)', 'Post ke baad Telegram par link'],
+    spec: {
+      nodes: [
+        ['Every Day 10 AM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ triggerAtHour: 10 }] } }],
+        ['Get Calendar', B('googleSheets'), 4.5, sheet('read', 'Calendar')],
+        ['Today Ready', B('code'), 2, { jsCode: "const today = new Date().toISOString().slice(0, 10);\nreturn $input.all().filter((i) => String(i.json.date).slice(0, 10) === today && String(i.json.status).toLowerCase() === 'ready');" }],
+        ['Post to LinkedIn', B('linkedIn'), 1, { person: 'YOUR_LINKEDIN_PERSON_ID', text: '={{ $json.post }}', additionalFields: {} }],
+        ['Mark Posted', B('set'), 3.4, fields([['id', "={{ $('Today Ready').item.json.id }}"], ['status', 'posted'], ['posted_at', '={{ $now.toFormat("yyyy-MM-dd HH:mm") }}']])],
+        ['Update Calendar', B('googleSheets'), 4.5, sheet('appendOrUpdate', 'Calendar', { match: ['id'] })],
+      ],
+      links: ['Every Day 10 AM>Get Calendar', 'Get Calendar>Today Ready', 'Today Ready>Post to LinkedIn', 'Post to LinkedIn>Mark Posted', 'Mark Posted>Update Calendar'],
+      setup: ['"Calendar" tab — id, date (YYYY-MM-DD), post, status (ready/posted), posted_at', 'LinkedIn credential connect karo, node mein apna profile chuno'],
+      test: ['Aaj ki date ka ek row status "ready" ke saath', 'Test workflow → LinkedIn par post + Sheet mein posted'],
+    },
+  }),
+  P({
+    slug: 'meeting-notes-ai', name: 'AI Meeting Notes → Action Items', level: 'Intermediate', industry: 'Any business', hours: 2.5, days: [12, 14],
+    tagline: 'Meeting transcript paste karo — AI summary, decisions, tasks (owner + deadline) email + Sheet.',
+    story: 'Har hafte client meeting ke baad koi notes nahi banata — 2 din baad koi yaad nahi rakhta ki kisne kya karna tha.',
+    result: 'Form mein Zoom/Meet transcript paste karo. AI 5-line summary, decisions aur action items (owner, deadline) nikaalta hai — sabko email, aur tasks Sheet mein.',
+    price: '₹8,000 – ₹15,000', pitch: 'Har meeting ke 2 minute baad sabke inbox mein notes aur kaun kya karega.',
+    tools: ['n8n Form', 'Basic LLM Chain', 'Structured Parser', 'Code', 'Gmail', 'Sheets'],
+    steps: [['Form', 'Meeting title, attendees emails, transcript (textarea).'], ['AI', 'LLM Chain + parser: summary, decisions[], tasks[{task, owner, due}].'], ['Email HTML', 'Code se saaf table.'], ['Send', 'Gmail to attendees.'], ['Tasks', 'Code se har task alag item → Sheet.']],
+    extend: ['Google Meet recording → Whisper transcription', 'Tasks ClickUp/Trello mein (Day 20s)', 'Deadline se 1 din pehle reminder'],
+    spec: {
+      nodes: [
+        ['Meeting Form', B('formTrigger'), 2.2, { formTitle: 'Meeting notes banao', formFields: { values: [{ fieldLabel: 'Title', requiredField: true }, { fieldLabel: 'Attendees (comma emails)', requiredField: true }, { fieldLabel: 'Transcript', fieldType: 'textarea', requiredField: true }] }, options: {} }],
+        ['Summarise', LC('chainLlm'), 1.5, { promptType: 'define', text: '=Meeting: {{ $json.Title }}\nTranscript:\n{{ $json.Transcript.slice(0, 12000) }}\n\nSimple Hinglish mein: 5 line summary, decisions list, aur action items (task, owner ka naam, due date agar bola gaya).', hasOutputParser: true }],
+        ['Notes Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Notes JSON', LC('outputParserStructured'), 1.2, { jsonSchemaExample: '{\n  "summary": "...",\n  "decisions": ["..."],\n  "tasks": [{ "task": "Proposal bhejna", "owner": "Riya", "due": "2026-12-05" }]\n}' }],
+        ['Build Email', B('code'), 2, { jsCode: "const o = $json.output; const f = $('Meeting Form').first().json;\nconst rows = o.tasks.map((t) => `<tr><td>${t.task}</td><td>${t.owner || '-'}</td><td>${t.due || '-'}</td></tr>`).join('');\nconst html = `<h2>📝 ${f.Title}</h2><p>${o.summary}</p><h3>✅ Decisions</h3><ul>${o.decisions.map((d) => `<li>${d}</li>`).join('')}</ul><h3>📌 Action items</h3><table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\"><tr><th>Task</th><th>Owner</th><th>Due</th></tr>${rows}</table>`;\nreturn [{ json: { html, to: f['Attendees (comma emails)'], title: f.Title, tasks: o.tasks } }];" }],
+        ['Email Attendees', B('gmail'), 2.1, { sendTo: '={{ $json.to }}', subject: '=📝 Notes: {{ $json.title }}', emailType: 'html', message: '={{ $json.html }}', options: {} }],
+        ['Split Tasks', B('code'), 2, { jsCode: "const b = $('Build Email').first().json;\nreturn b.tasks.map((t) => ({ json: { meeting: b.title, ...t, status: 'open' } }));" }],
+        ['Tasks Sheet', B('googleSheets'), 4.5, sheet('append', 'Tasks')],
+      ],
+      links: ['Meeting Form>Summarise', 'Notes Model~Summarise:ai_languageModel', 'Notes JSON~Summarise:ai_outputParser', 'Summarise>Build Email', 'Build Email>Email Attendees', 'Build Email>Split Tasks', 'Split Tasks>Tasks Sheet'],
+      setup: ['"Tasks" tab — meeting, task, owner, due, status'],
+      test: ['Form mein koi bhi 10-15 line ki meeting baat-cheet paste karo', 'Email + Tasks sheet dekho'],
+    },
+  }),
+
+  // ---------------- ADVANCED ----------------
+  P({
+    slug: 'ecom-order-ops', name: 'E-commerce Order Ops Autopilot', level: 'Advanced', industry: 'E-commerce', hours: 4, days: [6, 8, 10, 13],
+    tagline: 'Naya order → GST invoice data, COD verification, team alert, customer email — sab ek saath.',
+    story: 'UrbanKurti (Shopify store) par roz 80 orders. COD orders mein 30% fake/RTO hote hain, invoice manually bante hain, packing team ko WhatsApp par list bhejte hain.',
+    result: 'Order webhook aate hi: GST breakup calculate, Sheet mein order + invoice no, COD ho to customer ko confirm email + team ko verify alert, prepaid ho to seedha packing queue.',
+    price: '₹20,000 – ₹45,000', pitch: 'Order aate hi invoice, COD check aur packing list — aapki team sirf pack kare.',
+    tools: ['Webhook', 'Code', 'Sheets', 'IF', 'Gmail', 'Telegram', 'Respond to Webhook'],
+    steps: [['Webhook', 'Shopify → Settings → Notifications → Webhook (Order creation) yahan.'], ['GST + invoice', 'Code: taxable, CGST/SGST/IGST, invoice no.'], ['Orders sheet', 'Har order ki row.'], ['IF COD?', 'True → confirm email + team verify alert.'], ['Prepaid', 'Packing queue Telegram.'], ['Respond 200', 'Shopify ko OK.']],
+    extend: ['PDF invoice (Day 13 HTML → PDF)', 'Shiprocket API se AWB auto-create', 'RTO risk score (pincode + past orders)'],
+    spec: {
+      nodes: [
+        ['New Order', B('webhook'), 2, { httpMethod: 'POST', path: 'new-order', responseMode: 'responseNode', options: {} }],
+        ['GST + Invoice', B('code'), 2, { jsCode: "const o = $json.body;\nconst total = Number(o.total_price);\nconst rate = 0.05; // kapde < ₹1000 par 5% GST\nconst taxable = +(total / (1 + rate)).toFixed(2);\nconst gst = +(total - taxable).toFixed(2);\nconst sameState = (o.shipping_address?.province || '').toLowerCase() === 'delhi';\nreturn [{ json: {\n  order_id: o.name, invoice_no: 'UK-' + new Date().getFullYear() + '-' + String(o.order_number).padStart(5, '0'),\n  customer: o.customer?.first_name + ' ' + (o.customer?.last_name || ''), email: o.email, phone: o.phone,\n  city: o.shipping_address?.city, state: o.shipping_address?.province,\n  items: (o.line_items || []).map((l) => `${l.quantity}× ${l.title}`).join(', '),\n  total, taxable, cgst: sameState ? gst / 2 : 0, sgst: sameState ? gst / 2 : 0, igst: sameState ? 0 : gst,\n  cod: String(o.gateway || '').toLowerCase().includes('cod'), created_at: new Date().toISOString(),\n} }];" }],
+        ['Orders Sheet', B('googleSheets'), 4.5, sheet('append', 'Orders')],
+        ['COD?', B('if'), 2.2, ifp([["={{ $('GST + Invoice').item.json.cod }}", op('boolean', 'true')]])],
+        ['COD Confirm Email', B('gmail'), 2.1, { sendTo: "={{ $('GST + Invoice').item.json.email }}", subject: "=Order {{ $('GST + Invoice').item.json.order_id }} confirm karein 🙏", emailType: 'text', message: "=Hi {{ $('GST + Invoice').item.json.customer }},\n\nAapka COD order ({{ $('GST + Invoice').item.json.items }}) ₹{{ $('GST + Invoice').item.json.total }} ka mila hai. Confirm karne ke liye is mail par \"YES\" reply karein — 24 ghante mein dispatch ho jayega.\n\n— UrbanKurti", options: {} }],
+        ['Team Verify COD', B('telegram'), 1.2, { chatId: 'YOUR_TEAM_CHAT_ID', text: "=📞 COD verify: {{ $('GST + Invoice').item.json.order_id }}\n{{ $('GST + Invoice').item.json.customer }} · {{ $('GST + Invoice').item.json.phone }} · {{ $('GST + Invoice').item.json.city }}\n₹{{ $('GST + Invoice').item.json.total }}", additionalFields: {} }],
+        ['Team Pack Now', B('telegram'), 1.2, { chatId: 'YOUR_TEAM_CHAT_ID', text: "=📦 PACK (prepaid): {{ $('GST + Invoice').item.json.order_id }}\n{{ $('GST + Invoice').item.json.items }}\n→ {{ $('GST + Invoice').item.json.city }}", additionalFields: {} }],
+        ['Respond OK', B('respondToWebhook'), 1.1, { respondWith: 'json', responseBody: '={ "ok": true }', options: {} }],
+      ],
+      links: ['New Order>GST + Invoice', 'GST + Invoice>Orders Sheet', 'GST + Invoice>Respond OK', 'Orders Sheet>COD?', 'COD?>COD Confirm Email:0', 'COD?>Team Verify COD:0', 'COD?>Team Pack Now:1'],
+      setup: ['"Orders" tab — order_id, invoice_no, customer, email, phone, city, state, items, total, taxable, cgst, sgst, igst, cod, created_at', 'GST + Invoice node mein apna state aur GST rate set karo'],
+      test: ['Webhook → Listen for test event', 'Neeche wala sample order curl se bhejo (gateway "Cash on Delivery")'],
+      sample: { curl: 'new-order', json: { name: '#1042', order_number: 1042, total_price: '1299.00', gateway: 'Cash on Delivery (COD)', email: 'priya@example.com', phone: '9876500011', customer: { first_name: 'Priya', last_name: 'Singh' }, shipping_address: { city: 'Jaipur', province: 'Rajasthan' }, line_items: [{ title: 'Cotton Kurti - Blue', quantity: 1 }] } },
+    },
+  }),
+  P({
+    slug: 'youtube-idea-engine', name: 'YouTube Competitor Idea Engine', level: 'Advanced', industry: 'Creators / Agency', hours: 3, days: [7, 12, 22],
+    tagline: 'Competitor channels ke naye videos padho — AI aapke liye 5 video ideas + titles + hooks banaye.',
+    story: 'FitWithRiya channel ko har hafte naye ideas chahiye. Team 3 competitor channels manually dekhti hai aur ideas likhti hai — 4 ghante/hafte.',
+    result: 'Har Monday n8n 3 competitor channels ki RSS feed padhta hai, top naye videos AI ko deta hai, aur AI 5 original ideas (title, hook, thumbnail text) Sheet mein + Telegram par bhejta hai.',
+    price: '₹8,000 – ₹18,000 + retainer', pitch: 'Har Monday subah aapke phone par 5 ready video ideas — competitors ka data dekh ke.',
+    tools: ['Schedule', 'Code', 'RSS Read', 'Limit', 'LLM Chain', 'Parser', 'Sheets', 'Telegram'],
+    steps: [['Weekly schedule', 'Monday 8 AM.'], ['Channel list', 'Code: YouTube RSS URLs (channel_id).'], ['RSS Read', 'Har channel ke latest videos.'], ['Top 15', 'Limit node.'], ['AI ideas', 'LLM Chain + parser → ideas[].'], ['Sheet + Telegram', 'Split ideas → Sheet, summary → Telegram.']],
+    extend: ['View count bhi laao (YouTube Data API)', 'Script outline bhi generate', 'Approved idea → Notion/ClickUp task'],
+    spec: {
+      nodes: [
+        ['Every Monday 8 AM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ field: 'weeks', triggerAtDay: [1], triggerAtHour: 8 }] } }],
+        ['Channels', B('code'), 2, { jsCode: "// YouTube channel ID (youtube.com/channel/UCxxxx) yahan daalo\nconst ids = ['UC_x5XG1OV2P6uZZ5FSM9Ttw', 'UCVHFbqXqoYvEWM1Ddxl0QDg'];\nreturn ids.map((id) => ({ json: { url: `https://www.youtube.com/feeds/videos.xml?channel_id=${id}` } }));" }],
+        ['Read Feeds', B('rssFeedRead'), 1.1, { url: '={{ $json.url }}', options: {} }],
+        ['Latest 15', B('limit'), 1, { maxItems: 15 }],
+        ['Collect Titles', B('code'), 2, { jsCode: "return [{ json: { list: $input.all().map((i, k) => `${k + 1}. ${i.json.title}`).join('\\n') } }];" }],
+        ['Generate Ideas', LC('chainLlm'), 1.5, { promptType: 'define', text: '=Mera channel: fitness for busy Indian women (Hinglish).\nCompetitors ke latest videos:\n{{ $json.list }}\n\nInme se trend samjho aur mere liye 5 ORIGINAL video ideas do (copy nahi). Har idea: title (60 chars se kam), hook (pehle 5 second ki line), thumbnail_text (3-4 words), why (kyun chalega).', hasOutputParser: true }],
+        ['Ideas Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Ideas JSON', LC('outputParserStructured'), 1.2, { jsonSchemaExample: '{\n  "ideas": [{ "title": "...", "hook": "...", "thumbnail_text": "...", "why": "..." }]\n}' }],
+        ['Split Ideas', B('code'), 2, { jsCode: "const week = new Date().toISOString().slice(0, 10);\nreturn $json.output.ideas.map((x) => ({ json: { week, ...x, status: 'new' } }));" }],
+        ['Ideas Sheet', B('googleSheets'), 4.5, sheet('append', 'Ideas')],
+        ['Telegram Digest', B('telegram'), 1.2, { chatId: 'YOUR_TELEGRAM_CHAT_ID', text: "=💡 Is hafte ke video ideas:\n\n{{ $('Generate Ideas').item.json.output.ideas.map((x, i) => (i + 1) + '. ' + x.title).join('\\n') }}", additionalFields: {} }, { executeOnce: true }],
+      ],
+      links: ['Every Monday 8 AM>Channels', 'Channels>Read Feeds', 'Read Feeds>Latest 15', 'Latest 15>Collect Titles', 'Collect Titles>Generate Ideas', 'Ideas Model~Generate Ideas:ai_languageModel', 'Ideas JSON~Generate Ideas:ai_outputParser', 'Generate Ideas>Split Ideas', 'Split Ideas>Ideas Sheet', 'Generate Ideas>Telegram Digest'],
+      setup: ['"Ideas" tab — week, title, hook, thumbnail_text, why, status', 'Channels node mein competitor channel IDs daalo'],
+      test: ['Test workflow dabao (schedule ka wait nahi)', 'Sheet mein 5 ideas + Telegram digest'],
+    },
+  }),
+  P({
+    slug: 'b2b-lead-research-agent', name: 'B2B Lead Research + Cold Email Agent', level: 'Advanced', industry: 'Agency / B2B Sales', hours: 4, days: [7, 12, 15],
+    tagline: 'Company website do — AI research kare aur personalised cold email ka Gmail draft bana de.',
+    story: 'GrowthLab agency ke sales guy ko roz 30 personalised cold emails bhejne hain. Har company ki website padh ke email likhne mein 15 minute lagte hain.',
+    result: 'Form mein company website + contact daalo. n8n website laata hai, text saaf karta hai, AI company ka summary, pain points aur personalised email likhta hai — Gmail draft ready, CRM Sheet updated.',
+    price: '₹18,000 – ₹40,000', pitch: '30 personalised cold emails 10 minute mein — har email company ki website padh ke likhi hui.',
+    tools: ['n8n Form', 'HTTP Request', 'Code', 'LLM Chain', 'Parser', 'Gmail (draft)', 'Sheets'],
+    steps: [['Form', 'Company, website, contact name, email.'], ['Website fetch', 'HTTP Request (text response).'], ['HTML → text', 'Code: tags hatao, 5000 chars.'], ['AI research + email', 'LLM Chain + parser: summary, pains[], subject, email.'], ['Gmail draft', 'Draft banao — bhejna insaan kare.'], ['CRM', 'Sheet mein lead + status "draft ready".']],
+    extend: ['LinkedIn profile bhi research (Apify)', 'Sheet ki 100 rows ek saath (Loop Over Items)', 'Follow-up 3 din baad agar reply nahi'],
+    spec: {
+      nodes: [
+        ['Lead Form', B('formTrigger'), 2.2, { formTitle: 'Research a lead', formFields: { values: [{ fieldLabel: 'Company', requiredField: true }, { fieldLabel: 'Website', requiredField: true }, { fieldLabel: 'Contact Name', requiredField: true }, { fieldLabel: 'Email', fieldType: 'email', requiredField: true }] }, options: {} }],
+        ['Fetch Website', B('httpRequest'), 4.2, { url: '={{ $json.Website.startsWith("http") ? $json.Website : "https://" + $json.Website }}', options: { response: { response: { responseFormat: 'text' } }, timeout: 15000 } }, { retry: true, onError: 'continueRegularOutput' }],
+        ['Clean Text', B('code'), 2, { jsCode: "const html = String($json.data || '');\nconst text = html.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 5000);\nreturn [{ json: { ...$('Lead Form').first().json, site_text: text || 'Website load nahi hui' } }];" }],
+        ['Research + Write', LC('chainLlm'), 1.5, { promptType: 'define', text: "=Hum 'GrowthLab' hain — performance marketing + automation agency.\nCompany: {{ $json.Company }}\nContact: {{ $json['Contact Name'] }}\nWebsite text:\n{{ $json.site_text }}\n\n1) Company 2 line mein kya karti hai\n2) 3 likely marketing/ops pain points\n3) Ek cold email: 90 words se kam, personal opening (website se koi specific baat), 1 clear value, soft CTA (15 min call). English, friendly.", hasOutputParser: true }],
+        ['Writer Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Email JSON', LC('outputParserStructured'), 1.2, { jsonSchemaExample: '{\n  "summary": "...",\n  "pains": ["...", "...", "..."],\n  "subject": "...",\n  "email": "..."\n}' }],
+        ['Gmail Draft', B('gmail'), 2.1, { resource: 'draft', subject: '={{ $json.output.subject }}', emailType: 'text', message: '={{ $json.output.email }}', options: { sendTo: "={{ $('Clean Text').item.json.Email }}" } }],
+        ['CRM Row', B('set'), 3.4, fields([['company', "={{ $('Clean Text').item.json.Company }}"], ['contact', "={{ $('Clean Text').item.json['Contact Name'] }}"], ['email', "={{ $('Clean Text').item.json.Email }}"], ['summary', "={{ $('Research + Write').item.json.output.summary }}"], ['pains', "={{ $('Research + Write').item.json.output.pains.join(' | ') }}"], ['status', 'draft ready'], ['created_at', '={{ $now.toFormat("yyyy-MM-dd HH:mm") }}']])],
+        ['CRM Sheet', B('googleSheets'), 4.5, sheet('append', 'Prospects')],
+      ],
+      links: ['Lead Form>Fetch Website', 'Fetch Website>Clean Text', 'Clean Text>Research + Write', 'Writer Model~Research + Write:ai_languageModel', 'Email JSON~Research + Write:ai_outputParser', 'Research + Write>Gmail Draft', 'Gmail Draft>CRM Row', 'CRM Row>CRM Sheet'],
+      setup: ['"Prospects" tab — company, contact, email, summary, pains, status, created_at', 'Prompt mein "GrowthLab" ki jagah apni agency aur service likho'],
+      test: ['Form mein koi real company website daalo', 'Gmail → Drafts mein email dekho'],
+    },
+  }),
+  P({
+    slug: 'support-triage-sla', name: 'Support Ticket Triage + SLA Escalation', level: 'Advanced', industry: 'SaaS / Services', hours: 4, days: [5, 14, 18, 21],
+    tagline: 'Har support email: AI category, mood aur urgency pehchaane, sahi team ko route, gusse wale customer turant escalate.',
+    story: 'CloudBill SaaS ko roz 150 support emails aati hain. Billing wali tech team ke paas chali jaati hai, angry customers ka reply 2 din baad jaata hai — churn badh raha hai.',
+    result: 'Gmail trigger → AI category (billing/technical/sales), mood aur urgency nikaalta hai. Sahi Slack channel, Sheet mein ticket + SLA deadline, aur negative mood par manager ko turant Telegram.',
+    price: '₹25,000 – ₹50,000', pitch: 'Har ticket 1 minute mein sahi team ke paas — gusse wala customer kabhi wait nahi karega.',
+    tools: ['Gmail Trigger', 'Information Extractor', 'OpenAI', 'Code', 'Slack', 'Sheets', 'IF', 'Telegram'],
+    steps: [['Gmail trigger', 'Support inbox, har minute poll.'], ['AI samjhe', 'Information Extractor: category, mood, urgency, 1-line summary.'], ['Ticket + SLA', 'Code: ticket id, SLA (billing 4h, tech 8h, sales 2h; urgent = aadha).'], ['Slack + Sheet', 'Sahi team channel + ticket row.'], ['IF angry/urgent', 'Manager ko Telegram escalation.']],
+    extend: ['AI draft reply (Day 14) agent ke review ke liye', 'SLA breach check har ghante (Schedule)', 'Weekly CSAT report'],
+    spec: {
+      nodes: [
+        ['Support Email', B('gmailTrigger'), 1.2, { pollTimes: { item: [{ mode: 'everyMinute' }] }, simple: true, filters: { labelIds: ['INBOX'] }, options: {} }],
+        ['Understand Ticket', LC('informationExtractor'), 1, { text: '=From: {{ $json.From }}\nSubject: {{ $json.Subject }}\n\n{{ $json.snippet }}', schemaType: 'fromJson', jsonSchemaExample: '{\n  "category": "billing",\n  "mood": "negative",\n  "urgency": "high",\n  "one_line": "Customer 3 baar charge hua, refund maang raha hai"\n}', options: { systemPromptTemplate: 'Tum support lead ho. category sirf: billing, technical, sales. mood sirf: positive, neutral, negative. urgency: low, medium, high. one_line = Hinglish mein 1 line summary.' } }],
+        ['Extractor Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Ticket Row', B('code'), 2, { jsCode: "const slaHrs = { billing: 4, technical: 8, sales: 2 };\nconst mail = $('Support Email').first().json;\nreturn $input.all().map((i, k) => {\n  const o = i.json.output || {};\n  const cat = ['billing', 'technical', 'sales'].includes(o.category) ? o.category : 'technical';\n  const hrs = o.urgency === 'high' ? Math.ceil((slaHrs[cat] || 8) / 2) : slaHrs[cat] || 8;\n  return { json: { ticket_id: 'T-' + Date.now().toString().slice(-6) + k, from: mail.From, subject: mail.Subject, summary: o.one_line, category: cat, mood: o.mood || 'neutral', urgency: o.urgency || 'medium', sla_due: new Date(Date.now() + hrs * 3600000).toISOString(), status: 'open' } };\n});" }],
+        ['Team Slack', B('slack'), 2.2, { select: 'channel', channelId: rl('={{ "#support-" + $json.category }}', 'name'), text: '=🎫 {{ $json.ticket_id }} · {{ $json.category }} · {{ $json.urgency }} · mood: {{ $json.mood }}\n{{ $json.summary }}\nFrom: {{ $json.from }} · SLA: {{ $json.sla_due }}', otherOptions: {} }],
+        ['Tickets Sheet', B('googleSheets'), 4.5, sheet('append', 'Tickets')],
+        ['Angry or Urgent?', B('if'), 2.2, ifp([["={{ $('Ticket Row').item.json.mood }}", op('string', 'equals'), 'negative'], ["={{ $('Ticket Row').item.json.urgency }}", op('string', 'equals'), 'high']], 'or')],
+        ['Escalate Manager', B('telegram'), 1.2, { chatId: 'YOUR_MANAGER_CHAT_ID', text: "=🚨 Escalation: {{ $('Ticket Row').item.json.ticket_id }} ({{ $('Ticket Row').item.json.category }}, {{ $('Ticket Row').item.json.mood }})\n{{ $('Ticket Row').item.json.summary }}\nFrom: {{ $('Ticket Row').item.json.from }}", additionalFields: {} }],
+      ],
+      links: ['Support Email>Understand Ticket', 'Extractor Model~Understand Ticket:ai_languageModel', 'Understand Ticket>Ticket Row', 'Ticket Row>Team Slack', 'Ticket Row>Tickets Sheet', 'Ticket Row>Angry or Urgent?', 'Angry or Urgent?>Escalate Manager:0'],
+      setup: ['Slack mein channels: #support-billing, #support-technical, #support-sales', '"Tickets" tab — ticket_id, from, subject, snippet, category, mood, sla_due, status'],
+      test: ['Support inbox par ek gusse wali billing email bhejo ("3rd time charge hua, refund do abhi!")', '1 minute mein Slack + Sheet + Telegram check karo'],
+    },
+  }),
+  P({
+    slug: 'weekly-feedback-insights', name: 'Weekly Customer Feedback Insights Report', level: 'Advanced', industry: 'Any business', hours: 3, days: [3, 12, 23],
+    tagline: 'Hafte bhar ke reviews/feedback AI padhe — top complaints, praise, NPS aur action plan email mein.',
+    story: 'FreshBake ke 4 outlets hain. Feedback form se 300 responses/hafta aate hain — koi padhta nahi, same complaints repeat hoti hain.',
+    result: 'Har Sunday raat n8n is hafte ka feedback Sheet se uthata hai, NPS calculate karta hai, AI top 3 complaints, top 3 praise aur 3 action items nikaalta hai — owner ko sundar HTML report.',
+    price: '₹12,000 – ₹25,000 + retainer', pitch: 'Har Monday subah aapke inbox mein: customers kya bol rahe hain aur is hafte kya theek karna hai.',
+    tools: ['Schedule', 'Sheets', 'Code', 'LLM Chain', 'Parser', 'Gmail'],
+    steps: [['Weekly schedule', 'Sunday 9 PM.'], ['Feedback padho', 'Sheets → "Feedback".'], ['Is hafte + NPS', 'Code: last 7 days, NPS = %promoters − %detractors.'], ['AI insights', 'LLM Chain + parser: complaints, praise, actions.'], ['HTML report', 'Code se cards.'], ['Email', 'Owner + outlet managers.']],
+    extend: ['Outlet-wise comparison', 'Google reviews bhi (Apify / Places API)', 'Negative feedback par same-day callback task'],
+    spec: {
+      nodes: [
+        ['Every Sunday 9 PM', B('scheduleTrigger'), 1.2, { rule: { interval: [{ field: 'weeks', triggerAtDay: [0], triggerAtHour: 21 }] } }],
+        ['Get Feedback', B('googleSheets'), 4.5, sheet('read', 'Feedback')],
+        ['This Week + NPS', B('code'), 2, { jsCode: "const since = Date.now() - 7 * 86400000;\nconst rows = $input.all().map((i) => i.json).filter((r) => new Date(r.date).getTime() >= since);\nconst n = rows.length || 1;\nconst pro = rows.filter((r) => Number(r.score) >= 9).length;\nconst det = rows.filter((r) => Number(r.score) <= 6).length;\nconst nps = Math.round(((pro - det) / n) * 100);\nconst text = rows.map((r) => `[${r.score}] ${r.outlet || ''}: ${r.comment}`).join('\\n').slice(0, 12000);\nreturn [{ json: { count: rows.length, nps, text } }];" }],
+        ['Find Insights', LC('chainLlm'), 1.5, { promptType: 'define', text: '=Bakery chain ka is hafte ka customer feedback ({{ $json.count }} responses, NPS {{ $json.nps }}):\n{{ $json.text }}\n\nSimple Hinglish mein: top 3 complaints (har ek ke saath kitni baar aaya), top 3 praise, aur 3 specific action items owner ke liye.', hasOutputParser: true }],
+        ['Insights Model', LC('lmChatOpenAi'), 1.2, model()],
+        ['Insights JSON', LC('outputParserStructured'), 1.2, { jsonSchemaExample: '{\n  "complaints": [{ "issue": "Delivery late", "times": 12 }],\n  "praise": [{ "point": "Fresh cakes", "times": 20 }],\n  "actions": ["..."]\n}' }],
+        ['Build Report', B('code'), 2, { jsCode: "const o = $json.output; const s = $('This Week + NPS').first().json;\nconst li = (arr, f) => arr.map((x) => `<li>${f(x)}</li>`).join('');\nconst html = `<h2>📊 Weekly Feedback — NPS ${s.nps}</h2><p>${s.count} responses is hafte.</p><h3>😟 Top complaints</h3><ol>${li(o.complaints, (x) => `${x.issue} <b>(${x.times})</b>`)}</ol><h3>😍 Top praise</h3><ol>${li(o.praise, (x) => `${x.point} <b>(${x.times})</b>`)}</ol><h3>✅ Is hafte karo</h3><ol>${li(o.actions, (x) => x)}</ol>`;\nreturn [{ json: { html, nps: s.nps } }];" }],
+        ['Email Owner', B('gmail'), 2.1, { sendTo: 'owner@yourbusiness.com', subject: '=📊 Weekly feedback report — NPS {{ $json.nps }}', emailType: 'html', message: '={{ $json.html }}', options: {} }],
+      ],
+      links: ['Every Sunday 9 PM>Get Feedback', 'Get Feedback>This Week + NPS', 'This Week + NPS>Find Insights', 'Insights Model~Find Insights:ai_languageModel', 'Insights JSON~Find Insights:ai_outputParser', 'Find Insights>Build Report', 'Build Report>Email Owner'],
+      setup: ['"Feedback" tab — date (YYYY-MM-DD), outlet, score (0-10), comment', 'Email Owner mein apna email'],
+      test: ['Sheet mein is hafte ki 10-15 sample rows daalo', 'Test workflow → email report'],
+    },
+  }),
+];
+
+
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+let cache = null;
+function projectBuilds() {
+  if (cache) return cache;
+  cache = RAW.map((p, k) => {
+    const spec = { ...p.spec, name: p.name, note: `Project ${k + 1} · ${p.level} · ${p.industry}` };
+    const { json, creds } = buildWorkflow(`proj-${p.slug}`, spec);
+    json.name = `Project — ${p.name}`;
+    json.nodes[0].parameters.content = json.nodes[0].parameters.content.replace(/^## Day proj-[^:]+:/, '## Project —').replace(/Course: Day proj-.*$/, `Course: /projects/${p.slug}`);
+    const file = `project-${String(k + 1).padStart(2, '0')}-${p.slug}.json`;
+    return { ...p, no: k + 1, file, url: `/workflows/${file}`, json, creds, jsonText: JSON.stringify(json, null, 2), flow: spec.nodes.filter((x) => !/lmChat|outputParser|memory/.test(x[1])).map((x) => [x[0], x[1].split('.').pop()]) };
+  });
+  return cache;
+}
+
+module.exports = { PROJECTS: RAW, projectBuilds, LEVELS };

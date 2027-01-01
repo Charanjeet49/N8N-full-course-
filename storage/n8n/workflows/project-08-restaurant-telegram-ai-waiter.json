@@ -1,0 +1,242 @@
+{
+  "name": "Project — Restaurant AI Waiter Bot (Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Restaurant AI Waiter Bot (Telegram)\nProject 8 · Intermediate · Restaurant\n\n**Setup:**\n- Connect: Telegram bot token (BotFather se)\n- Connect: OpenAI API key\n- Connect: Google Sheets (Google OAuth)\n- \"Menu\" tab — item, category, price, veg\n- \"Bookings\" tab — name, people, date, time, booked_at\n- Workflow Active karo (Telegram trigger ke liye zaroori)\n\nCourse: /projects/restaurant-telegram-ai-waiter",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "dd15a30b-b1c7-49e5-ac10-8c4d25ab0b7e",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "b22fe815-9029-46d9-a3a7-27e2e3077e96",
+      "name": "Guest Message",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "3cd136e8-b9f2-49b1-a9bb-f09e7b7e1701"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=Tum 'Spice Route' restaurant ke friendly AI waiter ho. Aaj: {{ $now.toFormat('cccc, dd LLL HH:mm') }}.\nTiming: 12 PM – 11 PM, Monday band.\nRules:\n- Menu/price ke liye hamesha Menu tool dekho, andaaza mat lagao.\n- Table booking ke liye naam, log, date, time poochho — phir Booking tool se likho aur confirm karo.\n- Jawab chhota, Hinglish, 1 emoji max."
+        }
+      },
+      "id": "081bc6da-5dd7-4d7b-aa5b-fd6ce3c58c74",
+      "name": "AI Waiter",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "cb712775-d93f-415a-a352-9323dbb01ab6",
+      "name": "Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Guest Message').item.json.message.chat.id }}",
+        "contextWindowLength": 10
+      },
+      "id": "757a3502-2f62-4f48-afcb-189427f9d596",
+      "name": "Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        310,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Menu",
+          "mode": "name"
+        },
+        "options": {},
+        "descriptionType": "manual",
+        "toolDescription": "Restaurant ka menu: item, category, price, veg (yes/no). Price ya item ke sawaal par use karo."
+      },
+      "id": "09bacf2d-6456-4ede-aa3f-a4ea75d14035",
+      "name": "Menu",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Bookings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $fromAI('name', 'guest name') }}",
+            "people": "={{ $fromAI('people', 'number of guests') }}",
+            "date": "={{ $fromAI('date', 'YYYY-MM-DD') }}",
+            "time": "={{ $fromAI('time', 'HH:mm 24h') }}",
+            "booked_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {},
+        "descriptionType": "manual",
+        "toolDescription": "Table booking likhta hai. Sirf tab use karo jab naam, log, date aur time teeno pata ho."
+      },
+      "id": "6245670c-682c-40f6-aef2-9b9646259f1c",
+      "name": "Book Table",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        610,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Guest Message').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "aa529e02-17ed-4548-adfd-1c70d8a06ffc",
+      "name": "Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Guest Message": {
+      "main": [
+        [
+          {
+            "node": "AI Waiter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Waiter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Waiter",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Menu": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Waiter",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Table": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Waiter",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Waiter": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

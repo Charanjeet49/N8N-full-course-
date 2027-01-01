@@ -1,0 +1,346 @@
+{
+  "name": "Project — B2B Lead Research + Cold Email Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — B2B Lead Research + Cold Email Agent\nProject 13 · Advanced · Agency / B2B Sales\n\n**Setup:**\n- Connect: OpenAI API key\n- Connect: Gmail (Google OAuth)\n- Connect: Google Sheets (Google OAuth)\n- \"Prospects\" tab — company, contact, email, summary, pains, status, created_at\n- Prompt mein \"GrowthLab\" ki jagah apni agency aur service likho\n\nCourse: /projects/b2b-lead-research-agent",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "aeafa0a8-8a3f-4250-a4be-7291ac3a670c",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Research a lead",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Company",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Website",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Contact Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "85cde89e-b776-48a6-ace4-bc2e076ccbc6",
+      "name": "Lead Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "b2ff2f5e-454e-488d-a40a-8fb8a0180c13"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.Website.startsWith(\"http\") ? $json.Website : \"https://\" + $json.Website }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "1176b6e9-59ab-4ea0-aba4-bf9d6f8f4769",
+      "name": "Fetch Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = String($json.data || '');\nconst text = html.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 5000);\nreturn [{ json: { ...$('Lead Form').first().json, site_text: text || 'Website load nahi hui' } }];"
+      },
+      "id": "d4e4f411-327e-488a-ac88-a30ea08a5f34",
+      "name": "Clean Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Hum 'GrowthLab' hain — performance marketing + automation agency.\nCompany: {{ $json.Company }}\nContact: {{ $json['Contact Name'] }}\nWebsite text:\n{{ $json.site_text }}\n\n1) Company 2 line mein kya karti hai\n2) 3 likely marketing/ops pain points\n3) Ek cold email: 90 words se kam, personal opening (website se koi specific baat), 1 clear value, soft CTA (15 min call). English, friendly.",
+        "hasOutputParser": true
+      },
+      "id": "4bbbb9c7-fdf4-41e5-a25f-1cda91d6e8b7",
+      "name": "Research + Write",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "b37fe02c-eb54-40e9-aa28-0e95463e9db5",
+      "name": "Writer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"summary\": \"...\",\n  \"pains\": [\"...\", \"...\", \"...\"],\n  \"subject\": \"...\",\n  \"email\": \"...\"\n}"
+      },
+      "id": "0b854f2b-8481-4b53-adf4-1593c0e051d2",
+      "name": "Email JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        830,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.output.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.output.email }}",
+        "options": {
+          "sendTo": "={{ $('Clean Text').item.json.Email }}"
+        }
+      },
+      "id": "5a168cf2-c342-4a84-a677-7a3ab45e28cf",
+      "name": "Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "53a63fbd-d972-4356-a39d-dd2fcc832292",
+              "name": "company",
+              "value": "={{ $('Clean Text').item.json.Company }}",
+              "type": "string"
+            },
+            {
+              "id": "7f40cea1-729a-4237-a8c2-9408d541c718",
+              "name": "contact",
+              "value": "={{ $('Clean Text').item.json['Contact Name'] }}",
+              "type": "string"
+            },
+            {
+              "id": "4d04f1eb-6e6d-4cc6-ab4e-0eee5dcc691a",
+              "name": "email",
+              "value": "={{ $('Clean Text').item.json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "5fd7c566-847e-426f-acd6-7020c3ba13ab",
+              "name": "summary",
+              "value": "={{ $('Research + Write').item.json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "dee4e5d6-636f-4f04-a347-fe98c62cea64",
+              "name": "pains",
+              "value": "={{ $('Research + Write').item.json.output.pains.join(' | ') }}",
+              "type": "string"
+            },
+            {
+              "id": "2f58d138-f9cf-4cde-ab21-e917e3058b9e",
+              "name": "status",
+              "value": "draft ready",
+              "type": "string"
+            },
+            {
+              "id": "5d6c4d98-69af-408c-a66d-ac969fa250ab",
+              "name": "created_at",
+              "value": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "246dfb57-6a69-48a8-a9e2-345faaaa13c4",
+      "name": "CRM Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Prospects",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "8e315a05-cdf8-47df-aa31-9b78146ce8cb",
+      "name": "CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1560,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Lead Form": {
+      "main": [
+        [
+          {
+            "node": "Fetch Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Website": {
+      "main": [
+        [
+          {
+            "node": "Clean Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Text": {
+      "main": [
+        [
+          {
+            "node": "Research + Write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Writer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research + Write",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Research + Write",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research + Write": {
+      "main": [
+        [
+          {
+            "node": "Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Draft": {
+      "main": [
+        [
+          {
+            "node": "CRM Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM Row": {
+      "main": [
+        [
+          {
+            "node": "CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

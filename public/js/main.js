@@ -362,26 +362,6 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
 
-  // ---------- Student / Mentor view ----------
-  const paintMode = () => {
-    const on = document.documentElement.classList.contains('mentor-mode');
-    $$('[data-set-mode]').forEach((b) => b.classList.toggle('on', (b.dataset.setMode === 'mentor') === on));
-    const st = $('[data-mode-status]');
-    if (st) st.innerHTML = on ? '✅ Abhi <b>Mentor view</b> chalu hai — lesson pages par teaching notes dikhenge.' : '✅ Abhi <b>Student view</b> chalu hai — bilkul wahi jo bachche dekhte hain.';
-  };
-  $$('[data-set-mode]').forEach((b) => b.addEventListener('click', () => {
-    const on = b.dataset.setMode === 'mentor';
-    document.documentElement.classList.toggle('mentor-mode', on);
-    try { on ? localStorage.setItem('mentor', '1') : localStorage.removeItem('mentor'); } catch {}
-    paintMode();
-    toast(on ? '👨‍🏫 Mentor view ON — teaching notes dikh rahe hain' : '🎓 Student view ON');
-  }));
-  $$('[data-copy-student]').forEach((b) => b.addEventListener('click', async () => {
-    const url = location.origin + b.dataset.copyStudent + '?mentor=0';
-    try { await navigator.clipboard.writeText(url); toast('📋 Student link copied: ' + url); } catch { toast(url); }
-  }));
-  paintMode();
-
   // ---------- Progress tracker ----------
   const done = () => lstore.get('n8n_done', []);
   const paintProgress = () => {
@@ -831,6 +811,158 @@
     const grp = (sel, set) => $$(`${sel} button`).forEach((b) => b.addEventListener('click', () => { $$(`${sel} button`).forEach((x) => x.classList.remove('active')); b.classList.add('active'); set(b.dataset.v); apply(); }));
     grp('[data-lib-type]', (v) => { type = v; }); grp('[data-lib-mod]', (v) => { mod = v; });
     libS.addEventListener('input', apply); apply();
+  }
+
+
+  // ================= V16: LESSON TABS + STEP TRACKER =================
+  const tabs = $$('.ltab[data-tab]');
+  if (tabs.length) {
+    const panels = $$('.tab-panel');
+    const show = (k, scroll) => {
+      tabs.forEach((t) => { const on = t.dataset.tab === k; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); });
+      panels.forEach((p) => p.classList.toggle('on', p.dataset.panel === k));
+      try { sessionStorage.setItem('n8n_tab', k); } catch { /* ignore */ }
+      if (scroll) { const top = $('.ltabs').getBoundingClientRect().top + scrollY - 70; if (scrollY > top) scrollTo({ top, behavior: 'smooth' }); }
+    };
+    tabs.forEach((t) => t.addEventListener('click', () => { show(t.dataset.tab, true); history.replaceState(null, '', '#' + t.dataset.tab); }));
+    // #quiz jaise purane links: sahi tab kholo, phir wahan scroll
+    const openHash = () => {
+      const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+      if (tabs.some((t) => t.dataset.tab === h)) return show(h, false);
+      const el = document.getElementById(h); const p = el && el.closest('.tab-panel');
+      if (p) { show(p.dataset.panel, false); requestAnimationFrame(() => el.scrollIntoView()); }
+    };
+    addEventListener('hashchange', openHash);
+    let start = null; try { start = sessionStorage.getItem('n8n_tab'); } catch { /* ignore */ }
+    if (location.hash) openHash(); else if (start && tabs.some((t) => t.dataset.tab === start)) show(start, false);
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]'); if (!a) return;
+      const el = document.getElementById(a.getAttribute('href').slice(1)); const p = el && el.closest('.tab-panel');
+      if (p && !p.classList.contains('on')) show(p.dataset.panel, false);
+    }, true);
+  }
+  $$('[data-steps]').forEach((ol) => {
+    const k = 'n8n_steps_' + ol.dataset.steps; const saved = store.get(k) || {};
+    const boxes = $$('input[data-step-k]', ol);
+    const paint = () => {
+      const d = boxes.filter((b) => b.checked).length;
+      const pr = $(`[data-steps-prog="${ol.dataset.steps}"]`);
+      if (pr) { $('[data-steps-done]', pr).textContent = d; $('[data-steps-bar]', pr).style.width = (d / boxes.length) * 100 + '%'; pr.classList.toggle('all', d === boxes.length); }
+      boxes.forEach((b) => b.closest('li').classList.toggle('done', b.checked));
+    };
+    boxes.forEach((b) => { b.checked = !!saved[b.dataset.stepK]; b.addEventListener('change', () => { saved[b.dataset.stepK] = b.checked; store.set(k, saved); paint(); if (boxes.every((x) => x.checked)) toast('🎉 Saare steps ho gaye! Ab Practice tab mein quiz do.'); }); });
+    paint();
+  });
+
+
+  // ================= V16: THEME + CTRL+K SEARCH =================
+  const root = document.documentElement;
+  $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const on = !root.classList.contains('dark');
+    root.classList.toggle('dark', on);
+    try { localStorage.setItem('n8n_theme', on ? 'dark' : 'light'); } catch { /* ignore */ }
+    b.textContent = on ? '☀️' : '🌙';
+  }));
+  $$('[data-theme-toggle]').forEach((b) => { b.textContent = root.classList.contains('dark') ? '☀️' : '🌙'; });
+
+  const sp = $('#searchPal');
+  if (sp) {
+    const inp = $('input', sp); const list = $('.sp-list', sp);
+    let idx = null; let hits = []; let sel = 0;
+    const load = async () => { if (!idx) { try { idx = await (await fetch('/search.json')).json(); } catch { idx = []; } } };
+    const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const paint = () => {
+      list.innerHTML = hits.length ? hits.map((h, i) => `<a href="${escH(h.u)}" class="${i === sel ? 'on' : ''}"><span>${h.i}</span><div><b>${escH(h.t)}</b><small>${escH(h.s)}</small></div><em>${escH(h.k)}</em></a>`).join('') : '<p class="sp-empty">Kuch nahi mila 🤔 — "webhook", "day 5", "sheets", "AI agent" try karo</p>';
+      const on = $('a.on', list); on && on.scrollIntoView({ block: 'nearest' });
+    };
+    const run = () => {
+      const q = inp.value.trim().toLowerCase();
+      const words = q.split(/\s+/).filter(Boolean);
+      if (!words.length) hits = idx.filter((x) => x.k === 'Page' || x.k === 'Lesson').slice(0, 12);
+      else {
+        hits = idx.map((x) => { let sc = 0; for (const w of words) { if (!x.q.includes(w)) return null; sc += x.t.toLowerCase().includes(w) ? 3 : 1; if (x.t.toLowerCase().startsWith(w)) sc += 2; } return [sc, x]; })
+          .filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 30).map((a) => a[1]);
+      }
+      sel = 0; paint();
+    };
+    const open = async () => { sp.classList.add('open'); inp.value = ''; inp.focus(); await load(); run(); };
+    const close = () => sp.classList.remove('open');
+    $$('[data-search-open]').forEach((b) => b.addEventListener('click', open));
+    sp.addEventListener('click', (e) => { if (e.target === sp) close(); });
+    inp.addEventListener('input', run);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(hits.length - 1, sel + 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); paint(); }
+      else if (e.key === 'Enter' && hits[sel]) { location.href = hits[sel].u; close(); }
+      else if (e.key === 'Escape') close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); sp.classList.contains('open') ? close() : open(); }
+      else if (e.key === '/' && !e.target.matches('input, textarea, select') && !sp.classList.contains('open')) { e.preventDefault(); open(); }
+    });
+  }
+
+
+  // ================= V16: PROJECTS + TEMPLATES FILTERS =================
+  $$('[data-pj-filter]').forEach((bar) => $$('button', bar).forEach((b) => b.addEventListener('click', () => {
+    $$('button', bar).forEach((x) => x.classList.toggle('on', x === b));
+    $$('.pj-card').forEach((c) => { c.hidden = b.dataset.f !== 'all' && c.dataset.level !== b.dataset.f; if (!c.hidden) c.classList.add('in'); });
+  })));
+  const tq = $('[data-tpl-q]');
+  if (tq) {
+    const st = { kind: 'all', cap: 'all' };
+    const apply = () => {
+      const q = tq.value.trim().toLowerCase(); let n = 0;
+      $$('.tpl-card').forEach((c) => {
+        const ok = (st.kind === 'all' || c.dataset.kind === st.kind) && (st.cap === 'all' || c.dataset.caps.split(',').includes(st.cap)) && (!q || q.split(/\s+/).every((w) => c.dataset.q.includes(w)));
+        c.hidden = !ok; if (ok) { n++; c.classList.add('in'); }
+      });
+      $('[data-tpl-empty]').hidden = n > 0;
+    };
+    [['[data-tpl-kind]', 'kind'], ['[data-tpl-cap]', 'cap']].forEach(([sel, key]) => $$(`${sel} button`).forEach((b) => b.addEventListener('click', () => {
+      $$(`${sel} button`).forEach((x) => x.classList.toggle('on', x === b)); st[key] = b.dataset.f; apply();
+    })));
+    tq.addEventListener('input', apply);
+  }
+
+
+  // ================= LMS (Next.js) — locked links + progress sync =================
+  const LMS = window.__LMS__;
+  if (LMS) {
+    const freeRe = (LMS.free || []).map((p) => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
+    const isFree = (p) => freeRe.some((r) => r.test(p));
+    if (!LMS.access) {
+      $$('.day-dots a, .lesson-next a, .ltab-class, a[href^="/day/"]').forEach((a) => {
+        const p = ((a.getAttribute('href') || '').replace(/#.*$/, '').replace(/\/$/, '') || '/').replace(LMS.base || '', '') || '/';
+        if (p.startsWith('/day/') && !isFree(p)) { a.classList.add('is-locked'); a.title = '🔒 Enroll karke kholo'; }
+      });
+    }
+    if (LMS.user && LMS.csrf) {
+      const KEY = 'n8n_lms_synced';
+      const snap = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^n8n_[a-z0-9_]+$/i.test(k) && k !== KEY && k !== 'n8n_theme') o[k] = localStorage.getItem(k); } return o; };
+      const url = '/api/progress?course=' + encodeURIComponent(LMS.course);
+      if (LMS.track && !document.querySelector('script[src="/js/track.js"]')) { const t = document.createElement('script'); t.src = '/js/track.js'; t.defer = true; document.body.appendChild(t); }
+      let last = JSON.stringify(snap());
+      // Pehli baar: server wala progress merge karo (server par zyada XP ho to wahi)
+      fetch(url, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => {
+        if (!j.ok || !j.data) return;
+        const xp = (o) => { try { return Object.values(JSON.parse((o && o.n8n_xp) || '{}')).reduce((a, b) => a + (Number(b) || 0), 0); } catch { return 0; } };
+        const local = snap();
+        if (xp(j.data) > xp(local) || !Object.keys(local).length) {
+          Object.entries(j.data).forEach(([k, v]) => localStorage.setItem(k, v));
+          last = JSON.stringify(snap());
+          if (!sessionStorage.getItem(KEY)) { sessionStorage.setItem(KEY, '1'); location.reload(); }
+        }
+      }).catch(() => {});
+      const push = (beacon) => {
+        const now = JSON.stringify(snap());
+        if (now === last) return; last = now;
+        const body = JSON.stringify({ data: JSON.parse(now) });
+        fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: !!beacon, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': LMS.csrf }, body }).catch(() => {});
+      };
+      setInterval(push, 15000);
+      addEventListener('pagehide', () => push(true));
+    }
   }
 
   // Deep-link to a node card: reveal it immediately

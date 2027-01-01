@@ -1,0 +1,315 @@
+{
+  "name": "Project — YouTube Competitor Idea Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — YouTube Competitor Idea Engine\nProject 12 · Advanced · Creators / Agency\n\n**Setup:**\n- Connect: OpenAI API key\n- Connect: Google Sheets (Google OAuth)\n- Connect: Telegram bot token (BotFather se)\n- \"Ideas\" tab — week, title, hook, thumbnail_text, why, status\n- Channels node mein competitor channel IDs daalo\n\nCourse: /projects/youtube-idea-engine",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "36325777-eee8-4c4d-a0aa-3d1198ce2475",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "99624047-3992-4c8f-aed3-1512f9cfe5f6",
+      "name": "Every Monday 8 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// YouTube channel ID (youtube.com/channel/UCxxxx) yahan daalo\nconst ids = ['UC_x5XG1OV2P6uZZ5FSM9Ttw', 'UCVHFbqXqoYvEWM1Ddxl0QDg'];\nreturn ids.map((id) => ({ json: { url: `https://www.youtube.com/feeds/videos.xml?channel_id=${id}` } }));"
+      },
+      "id": "a5d4c824-4f2f-477f-a8a5-54847fb694f0",
+      "name": "Channels",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "id": "983a1aca-6a2f-4b5f-a19d-0350656bf9ca",
+      "name": "Read Feeds",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 15
+      },
+      "id": "f6f7125d-df7b-44f2-a2a5-2fcb5f86e9df",
+      "name": "Latest 15",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { list: $input.all().map((i, k) => `${k + 1}. ${i.json.title}`).join('\\n') } }];"
+      },
+      "id": "1c3e5599-6a7c-4805-ace9-533f22229fc1",
+      "name": "Collect Titles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Mera channel: fitness for busy Indian women (Hinglish).\nCompetitors ke latest videos:\n{{ $json.list }}\n\nInme se trend samjho aur mere liye 5 ORIGINAL video ideas do (copy nahi). Har idea: title (60 chars se kam), hook (pehle 5 second ki line), thumbnail_text (3-4 words), why (kyun chalega).",
+        "hasOutputParser": true
+      },
+      "id": "ce0eeb3c-f118-40f1-ac40-e3dd05f0755b",
+      "name": "Generate Ideas",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "5988cec4-2eff-4cc9-ac5e-5382752dc2aa",
+      "name": "Ideas Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"ideas\": [{ \"title\": \"...\", \"hook\": \"...\", \"thumbnail_text\": \"...\", \"why\": \"...\" }]\n}"
+      },
+      "id": "9ab19f99-aade-4f57-a0f6-958b808c5969",
+      "name": "Ideas JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1350,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const week = new Date().toISOString().slice(0, 10);\nreturn $json.output.ideas.map((x) => ({ json: { week, ...x, status: 'new' } }));"
+      },
+      "id": "1bd7c9ca-dcca-42d6-aa68-bcbd7f624f63",
+      "name": "Split Ideas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Ideas",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "caf6524d-7f98-4b9b-aaac-2cf4e5163ef5",
+      "name": "Ideas Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=💡 Is hafte ke video ideas:\n\n{{ $('Generate Ideas').item.json.output.ideas.map((x, i) => (i + 1) + '. ' + x.title).join('\\n') }}",
+        "additionalFields": {}
+      },
+      "id": "a7fbc4b4-27b7-40c4-a730-9ec8a658c150",
+      "name": "Telegram Digest",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1560,
+        400
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Every Monday 8 AM": {
+      "main": [
+        [
+          {
+            "node": "Channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Channels": {
+      "main": [
+        [
+          {
+            "node": "Read Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Feeds": {
+      "main": [
+        [
+          {
+            "node": "Latest 15",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Latest 15": {
+      "main": [
+        [
+          {
+            "node": "Collect Titles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Titles": {
+      "main": [
+        [
+          {
+            "node": "Generate Ideas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ideas Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Ideas",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ideas JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Ideas",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Ideas": {
+      "main": [
+        [
+          {
+            "node": "Split Ideas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Ideas": {
+      "main": [
+        [
+          {
+            "node": "Ideas Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

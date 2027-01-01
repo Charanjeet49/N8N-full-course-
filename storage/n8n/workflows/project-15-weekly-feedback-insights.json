@@ -1,0 +1,243 @@
+{
+  "name": "Project — Weekly Customer Feedback Insights Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Weekly Customer Feedback Insights Report\nProject 15 · Advanced · Any business\n\n**Setup:**\n- Connect: Google Sheets (Google OAuth)\n- Connect: OpenAI API key\n- Connect: Gmail (Google OAuth)\n- \"Feedback\" tab — date (YYYY-MM-DD), outlet, score (0-10), comment\n- Email Owner mein apna email\n\nCourse: /projects/weekly-feedback-insights",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "7cb8e095-e883-49fa-a221-ff55a153d810",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "id": "04d2f6c7-94f4-4362-ad2d-d3a0ea3a8f7c",
+      "name": "Every Sunday 9 PM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Feedback",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "9291bf5c-5f6f-4df4-a7e7-ba1abffab5ed",
+      "name": "Get Feedback",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const since = Date.now() - 7 * 86400000;\nconst rows = $input.all().map((i) => i.json).filter((r) => new Date(r.date).getTime() >= since);\nconst n = rows.length || 1;\nconst pro = rows.filter((r) => Number(r.score) >= 9).length;\nconst det = rows.filter((r) => Number(r.score) <= 6).length;\nconst nps = Math.round(((pro - det) / n) * 100);\nconst text = rows.map((r) => `[${r.score}] ${r.outlet || ''}: ${r.comment}`).join('\\n').slice(0, 12000);\nreturn [{ json: { count: rows.length, nps, text } }];"
+      },
+      "id": "6fcccb11-4788-44fe-a18c-d54aa93a4ac7",
+      "name": "This Week + NPS",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Bakery chain ka is hafte ka customer feedback ({{ $json.count }} responses, NPS {{ $json.nps }}):\n{{ $json.text }}\n\nSimple Hinglish mein: top 3 complaints (har ek ke saath kitni baar aaya), top 3 praise, aur 3 specific action items owner ke liye.",
+        "hasOutputParser": true
+      },
+      "id": "979d115f-f550-489a-a391-461ea0f20fef",
+      "name": "Find Insights",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "c205bca3-d6cb-4599-a0b8-51804a57b403",
+      "name": "Insights Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"complaints\": [{ \"issue\": \"Delivery late\", \"times\": 12 }],\n  \"praise\": [{ \"point\": \"Fresh cakes\", \"times\": 20 }],\n  \"actions\": [\"...\"]\n}"
+      },
+      "id": "a81a5e5a-179e-491f-a8b9-0f2cbd7c2112",
+      "name": "Insights JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        830,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $json.output; const s = $('This Week + NPS').first().json;\nconst li = (arr, f) => arr.map((x) => `<li>${f(x)}</li>`).join('');\nconst html = `<h2>📊 Weekly Feedback — NPS ${s.nps}</h2><p>${s.count} responses is hafte.</p><h3>😟 Top complaints</h3><ol>${li(o.complaints, (x) => `${x.issue} <b>(${x.times})</b>`)}</ol><h3>😍 Top praise</h3><ol>${li(o.praise, (x) => `${x.point} <b>(${x.times})</b>`)}</ol><h3>✅ Is hafte karo</h3><ol>${li(o.actions, (x) => x)}</ol>`;\nreturn [{ json: { html, nps: s.nps } }];"
+      },
+      "id": "5ad35caf-fd07-4e2a-ac4f-c7baf01a2fb8",
+      "name": "Build Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "owner@yourbusiness.com",
+        "subject": "=📊 Weekly feedback report — NPS {{ $json.nps }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "d747faa5-40ae-42ca-a780-79dade205065",
+      "name": "Email Owner",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Every Sunday 9 PM": {
+      "main": [
+        [
+          {
+            "node": "Get Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Feedback": {
+      "main": [
+        [
+          {
+            "node": "This Week + NPS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "This Week + NPS": {
+      "main": [
+        [
+          {
+            "node": "Find Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insights Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Find Insights",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insights JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Find Insights",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Insights": {
+      "main": [
+        [
+          {
+            "node": "Build Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report": {
+      "main": [
+        [
+          {
+            "node": "Email Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -6,8 +6,8 @@
 //  Output: public/img/shots/day-XX-canvas.png, day-XX-node-N.png (Python/PIL se trim baad mein)
 // ============================================================
 const { chromium } = require('playwright');
-const { DEEP } = require('../src/deep');
-const { builds } = require('../src/buildlib');
+const { DEEP } = require('../engine/deep');
+const { builds } = require('../engine/buildlib');
 const URL = process.env.N8N_URL || 'http://127.0.0.1:5678';
 const OUT = require('path').join(__dirname, '..', 'public', 'img', 'shots') + '/';
 const pad = (n) => String(n).padStart(2, '0');

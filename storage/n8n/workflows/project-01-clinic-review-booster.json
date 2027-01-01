@@ -1,0 +1,188 @@
+{
+  "name": "Project — Clinic Google Review Booster",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Project — Clinic Google Review Booster\nProject 1 · Beginner · Healthcare\n\n**Setup:**\n- Connect: Gmail (Google OAuth)\n- Connect: Google Sheets (Google OAuth)\n- \"Reviews\" tab banao — headers: Patient Name, Email, Treatment, first_name, review_link, sent_at\n- Personalise node mein apna Google review link daalo (Google Business Profile → Ask for reviews)\n\nCourse: /projects/clinic-review-booster",
+        "height": 300,
+        "width": 420,
+        "color": 5
+      },
+      "id": "65d162e1-d4a2-43cc-abcd-d9f208121aa5",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Visit complete — review request",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Patient Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Treatment",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Cleaning"
+                  },
+                  {
+                    "option": "Filling"
+                  },
+                  {
+                    "option": "Root Canal"
+                  },
+                  {
+                    "option": "Braces"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b217bab-058d-48cb-ab72-6e76a91b13e1",
+      "name": "Visit Done Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "2228fdf2-da27-4f5c-ac94-e9c4d89667c6"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2a8accbf-0bc2-491b-a57b-e4e009c4a966",
+              "name": "first_name",
+              "value": "={{ $json['Patient Name'].split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "8eaea21b-35ec-4c35-a802-c99ffe64c754",
+              "name": "review_link",
+              "value": "https://g.page/r/YOUR_REVIEW_LINK/review",
+              "type": "string"
+            },
+            {
+              "id": "a1da735b-9f99-454c-a14a-2d79ca01949e",
+              "name": "sent_at",
+              "value": "={{ $now.toFormat(\"yyyy-MM-dd HH:mm\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "dbcfbcc8-57d2-4473-a37c-a65ca2dc2d3d",
+      "name": "Personalise",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "=Thank you {{ $json.first_name }} 🙏 — aapka experience kaisa raha?",
+        "emailType": "html",
+        "message": "=<p>Namaste {{ $json.first_name }},</p><p>Aaj clinic aane ke liye dhanyavaad. Aapki {{ $json.Treatment }} achhi rahi hogi 😊</p><p>Agar 30 second ho to Google par review likh dijiye — isse doosre patients ko madad milti hai:</p><p><a href=\"{{ $json.review_link }}\" style=\"background:#4c1d95;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none\">⭐ Review likho</a></p><p>— Team Smile Dental</p>",
+        "options": {}
+      },
+      "id": "2aedd2f8-0509-478e-adc3-050bddd1bec9",
+      "name": "Thank-you Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reviews",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "e2abd7aa-42da-4327-ad50-ef0f008365cf",
+      "name": "Review Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        520,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Visit Done Form": {
+      "main": [
+        [
+          {
+            "node": "Personalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Personalise": {
+      "main": [
+        [
+          {
+            "node": "Thank-you Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Review Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
