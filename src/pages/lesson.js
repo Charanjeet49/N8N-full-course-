@@ -49,7 +49,7 @@ function renderLesson(n) {
           <p class="lead">“${esc(d.hook)}”</p>
           ${chips(d.tools)}
           ${n === 1 ? '<p class="d0-note">🧰 Pehli baar? Class se pehle <a href="/setup">Day 0 setup</a> kar lo — 20 minute.</p>' : ''}
-          <div class="hero-cta"><a href="/day/${n}/class" class="btn btn-primary magnetic">🎬 Class Mode</a><button type="button" class="btn btn-ghost" data-copy-el="wf-${n}">📋 Copy workflow</button><a class="btn btn-ghost" href="/pdf/day-${pad(n)}-cheatsheet.pdf" download="Day-${pad(n)}-Cheat-Sheet.pdf">📄 1-page sheet</a><a class="btn btn-link" href="/pdf/day-${pad(n)}-notes.pdf" download="Day-${pad(n)}-Notes-n8n-course.pdf">⬇ Full notes</a></div></div>
+          <div class="hero-cta"><a href="/day/${n}/class" class="btn btn-primary magnetic">🎬 Class Mode</a><button type="button" class="btn btn-ghost" data-copy-el="wf-${n}">📋 Copy workflow</button><a class="btn btn-ghost" href="/pdf/day-${pad(n)}-cheatsheet.pdf" download="Day-${pad(n)}-Cheat-Sheet.pdf">📄 1-page sheet</a><a class="btn btn-link" href="/pdf/day-${pad(n)}-notes.pdf" download="Day-${pad(n)}-Notes-n8n-course.pdf">⬇ Full notes</a></div>
         </div>
         <div class="lh-ring reveal" style="--d:120ms"><div class="day-badge big"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring" style="--p:${n / cfg.totalDays}"/></svg><div><small>DAY</small><b>${pad(n)}</b><small>of ${cfg.totalDays}</small></div></div>
           <p data-progress-label>Day ${n} of ${cfg.totalDays}</p></div>

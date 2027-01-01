@@ -5,3 +5,8 @@ data/leads.jsonl
 *.log
 .DS_Store
 data/leaderboard.json
+dist-lms/
+dist-lms.zip
+lms/config.php
+lms/install.lock
+lms/storage/

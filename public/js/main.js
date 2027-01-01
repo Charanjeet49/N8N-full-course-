@@ -925,6 +925,45 @@
     tq.addEventListener('input', apply);
   }
 
+
+  // ================= V16: LMS (PHP) — locked links + progress sync =================
+  const LMS = window.__LMS__;
+  if (LMS) {
+    const freeRe = (LMS.free || []).map((p) => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
+    const isFree = (p) => freeRe.some((r) => r.test(p));
+    if (!LMS.access) {
+      $$('.day-dots a, .lesson-next a, .ltab-class, a[href^="/day/"]').forEach((a) => {
+        const p = (a.getAttribute('href') || '').replace(/#.*$/, '').replace(/\/$/, '') || '/';
+        if (p.startsWith('/day/') && !isFree(p)) { a.classList.add('is-locked'); a.title = '🔒 Enroll karke kholo'; }
+      });
+    }
+    if (LMS.user && LMS.csrf) {
+      const KEY = 'n8n_lms_synced';
+      const snap = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^n8n_[a-z0-9_]+$/i.test(k) && k !== KEY && k !== 'n8n_theme') o[k] = localStorage.getItem(k); } return o; };
+      const url = '/api/progress?course=' + encodeURIComponent(LMS.course);
+      let last = JSON.stringify(snap());
+      // Pehli baar: server wala progress merge karo (server par zyada XP ho to wahi)
+      fetch(url, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => {
+        if (!j.ok || !j.data) return;
+        const xp = (o) => { try { return Object.values(JSON.parse((o && o.n8n_xp) || '{}')).reduce((a, b) => a + (Number(b) || 0), 0); } catch { return 0; } };
+        const local = snap();
+        if (xp(j.data) > xp(local) || !Object.keys(local).length) {
+          Object.entries(j.data).forEach(([k, v]) => localStorage.setItem(k, v));
+          last = JSON.stringify(snap());
+          if (!sessionStorage.getItem(KEY)) { sessionStorage.setItem(KEY, '1'); location.reload(); }
+        }
+      }).catch(() => {});
+      const push = (beacon) => {
+        const now = JSON.stringify(snap());
+        if (now === last) return; last = now;
+        const body = JSON.stringify({ data: JSON.parse(now) });
+        fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: !!beacon, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': LMS.csrf }, body }).catch(() => {});
+      };
+      setInterval(push, 15000);
+      addEventListener('pagehide', () => push(true));
+    }
+  }
+
   // Deep-link to a node card: reveal it immediately
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); t?.classList.add('in'); }
 })();

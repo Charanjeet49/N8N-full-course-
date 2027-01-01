@@ -68,7 +68,7 @@ ${schema ? `<script type="application/ld+json">${JSON.stringify(schema)}</script
       <button type="button" class="nav-ic" data-theme-toggle aria-label="Dark / light mode">🌙</button>
       <a href="/progress" class="xp-chip" id="xpChip" title="Mera progress: XP, level, badges"><span data-xp-icon>🐣</span><b data-xp-total>0</b><small>XP</small></a>
       <button class="btn btn-ghost sm" id="openIndex" aria-label="All sections">☰ <span class="hide-sm">${total} ${label}</span></button>
-      <a href="/#enroll" class="btn btn-primary sm">Enroll</a>
+      <!--AUTH--><a href="/#enroll" class="btn btn-primary sm">Enroll</a><!--/AUTH-->
     </div>
   </div>
 </header>
