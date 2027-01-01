@@ -1,4 +1,5 @@
 'use client';
+import { noReset } from '@/components/useNoResetForm';
 import { useActionState } from 'react';
 import { changePassword, updateProfile, type AState } from './actions';
 
@@ -7,7 +8,7 @@ const Msg = ({ s }: { s: AState }) => s?.error ? <p className="text-sm text-red-
 export function ProfileForm({ name, phone, city, email }: { name: string; phone: string; city: string; email: string }) {
   const [s, act, pending] = useActionState(updateProfile, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       <div><label className="a-label">Email</label><input value={email} disabled className="a-input opacity-60" /></div>
       <div><label className="a-label">Naam</label><input name="name" defaultValue={name} required className="a-input" /></div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -23,7 +24,7 @@ export function ProfileForm({ name, phone, city, email }: { name: string; phone:
 export function PasswordForm() {
   const [s, act, pending] = useActionState(changePassword, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       <div><label className="a-label">Purana password</label><input name="current" type="password" required autoComplete="current-password" className="a-input" /></div>
       <div><label className="a-label">Naya password (min 8)</label><input name="password" type="password" required minLength={8} autoComplete="new-password" className="a-input" /></div>
       <Msg s={s} />

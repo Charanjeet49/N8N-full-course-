@@ -1,4 +1,5 @@
 // Build ke time database tables bana/update karta hai (prisma migrate deploy).
+require('dotenv').config({ quiet: true });
 // DATABASE_URL na ho to skip (jaise local build bina DB ke).
 const { execSync } = require('child_process');
 if (!process.env.DATABASE_URL) {

@@ -1,11 +1,12 @@
 'use client';
+import { noReset } from '@/components/useNoResetForm';
 import { useActionState } from 'react';
 import { createStudent } from '../../actions';
 
 export function NewStudentForm({ courses }: { courses: { id: string; title: string }[] }) {
   const [s, act, pending] = useActionState(createStudent, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       {s?.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{s.error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className="a-label">Naam *</label><input name="name" required className="a-input" /></div>

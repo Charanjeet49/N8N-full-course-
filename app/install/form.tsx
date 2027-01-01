@@ -1,11 +1,12 @@
 'use client';
+import { noReset } from '@/components/useNoResetForm';
 import { useActionState } from 'react';
 import { installAction } from './actions';
 
 export function InstallForm() {
   const [s, act, pending] = useActionState(installAction, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       {s?.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{s.error}</p>}
       <div><label className="a-label">Install key (Hostinger env INSTALL_KEY)</label><input name="key" type="password" required className="a-input" /></div>
       <div><label className="a-label">Aapka naam</label><input name="name" required className="a-input" /></div>

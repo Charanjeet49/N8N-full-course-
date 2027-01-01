@@ -1,4 +1,5 @@
 'use client';
+import { noReset } from '@/components/useNoResetForm';
 import { useActionState, useState } from 'react';
 import { loginAction, registerAction, type FormState } from './actions';
 
@@ -20,7 +21,7 @@ function Password({ name = 'password', auto }: { name?: string; auto: string }) 
 export function LoginForm({ next }: { next: string }) {
   const [s, act, pending] = useActionState(loginAction, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       <Err s={s} />
       <input type="hidden" name="next" value={next} />
       <div><label className="a-label" htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="email" className="a-input" placeholder="aap@example.com" /></div>
@@ -33,7 +34,7 @@ export function LoginForm({ next }: { next: string }) {
 export function RegisterForm() {
   const [s, act, pending] = useActionState(registerAction, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       <Err s={s} />
       <input type="text" name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       <div><label className="a-label" htmlFor="name">Poora naam</label><input id="name" name="name" required minLength={2} autoComplete="name" className="a-input" placeholder="Rahul Sharma" /></div>

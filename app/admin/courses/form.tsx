@@ -1,4 +1,5 @@
 'use client';
+import { noReset } from '@/components/useNoResetForm';
 import { useActionState } from 'react';
 import { saveCourse } from '../actions';
 
@@ -7,7 +8,7 @@ type C = { id?: string; slug?: string; title?: string; tagline?: string | null; 
 export function CourseForm({ c = {} }: { c?: C }) {
   const [s, act, pending] = useActionState(saveCourse, undefined);
   return (
-    <form action={act} className="grid gap-4">
+    <form onSubmit={noReset(act)} className="grid gap-4">
       {c.id && <input type="hidden" name="id" value={c.id} />}
       {s?.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{s.error}</p>}
       {s?.ok && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{s.ok}</p>}
