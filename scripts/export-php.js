@@ -10,8 +10,8 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
-const { renderAll } = require('../src/site');
-const { searchIndex } = require('../src/search');
+const { renderAll } = require('../engine/site');
+const { searchIndex } = require('../engine/search');
 
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist-lms');
@@ -27,7 +27,7 @@ fs.cpSync(path.join(root, 'lms'), out, { recursive: true, filter: (src) => !skip
 for (const dir of ['css', 'js', 'img']) fs.cpSync(path.join(root, 'public', dir), path.join(out, dir), { recursive: true });
 
 // brand colors (login/admin pages ke liye — site pages mein layout khud daalta hai)
-const bc = require('../src/config').brandColors;
+const bc = require('../engine/config').brandColors;
 fs.writeFileSync(path.join(out, 'css', 'brand.css'), `:root{--pri:${bc.primary};--pri2:${bc.secondary};--acc:${bc.accent};}\n`);
 
 // 3) protected downloads

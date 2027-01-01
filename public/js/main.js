@@ -926,14 +926,14 @@
   }
 
 
-  // ================= V16: LMS (PHP) — locked links + progress sync =================
+  // ================= LMS (Next.js) — locked links + progress sync =================
   const LMS = window.__LMS__;
   if (LMS) {
     const freeRe = (LMS.free || []).map((p) => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
     const isFree = (p) => freeRe.some((r) => r.test(p));
     if (!LMS.access) {
       $$('.day-dots a, .lesson-next a, .ltab-class, a[href^="/day/"]').forEach((a) => {
-        const p = (a.getAttribute('href') || '').replace(/#.*$/, '').replace(/\/$/, '') || '/';
+        const p = ((a.getAttribute('href') || '').replace(/#.*$/, '').replace(/\/$/, '') || '/').replace(LMS.base || '', '') || '/';
         if (p.startsWith('/day/') && !isFree(p)) { a.classList.add('is-locked'); a.title = '🔒 Enroll karke kholo'; }
       });
     }
@@ -941,6 +941,7 @@
       const KEY = 'n8n_lms_synced';
       const snap = () => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^n8n_[a-z0-9_]+$/i.test(k) && k !== KEY && k !== 'n8n_theme') o[k] = localStorage.getItem(k); } return o; };
       const url = '/api/progress?course=' + encodeURIComponent(LMS.course);
+      if (LMS.track && !document.querySelector('script[src="/js/track.js"]')) { const t = document.createElement('script'); t.src = '/js/track.js'; t.defer = true; document.body.appendChild(t); }
       let last = JSON.stringify(snap());
       // Pehli baar: server wala progress merge karo (server par zyada XP ho to wahi)
       fetch(url, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => {

@@ -1,0 +1,221 @@
+// ============================================================
+//  AdifySkills LMS — database schema (MySQL, Prisma)
+// ============================================================
+generator client {
+  provider     = "prisma-client"
+  output       = "../lib/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  BLOCKED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  REVOKED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String     @db.VarChar(120)
+  email        String     @unique @db.VarChar(190)
+  phone        String?    @db.VarChar(30)
+  city         String?    @db.VarChar(80)
+  passwordHash String     @db.VarChar(100)
+  role         Role       @default(STUDENT)
+  status       UserStatus @default(PENDING)
+  note         String?    @db.Text
+  createdAt    DateTime   @default(now())
+  approvedAt   DateTime?
+  lastSeenAt   DateTime?
+
+  sessions    Session[]
+  enrollments Enrollment[]
+  progress    Progress[]
+  lessons     LessonProgress[]
+  activity    ActivityEvent[]
+  daily       DailyActivity[]
+  auditAsActor  AuditLog[] @relation("actor")
+  auditAsTarget AuditLog[] @relation("target")
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique @db.Char(64)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  ip         String?  @db.VarChar(64)
+  userAgent  String?  @db.VarChar(255)
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique @db.VarChar(60)
+  title       String   @db.VarChar(160)
+  tagline     String?  @db.VarChar(255)
+  description String?  @db.Text
+  price       String?  @db.VarChar(40)
+  isDefault   Boolean  @default(false)
+  published   Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  /// Bina login ke khule pages, jaise ["/", "/day/1", "/projects"] — "*" wildcard chalta hai
+  freePaths   Json
+  /// Bina login download hone wali files, jaise ["pdf/day-01-*"]
+  freeFiles   Json
+  createdAt   DateTime @default(now())
+
+  enrollments Enrollment[]
+  progress    Progress[]
+  lessons     LessonProgress[]
+  activity    ActivityEvent[]
+}
+
+model Enrollment {
+  id        String           @id @default(cuid())
+  userId    String
+  courseId  String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status    EnrollmentStatus @default(ACTIVE)
+  expiresAt DateTime?
+  grantedBy String?          @db.VarChar(120)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+/// Browser ka game/progress state (XP, quiz, done days...) — devices ke beech sync
+model Progress {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  data      Json
+  xp        Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId, xp])
+}
+
+/// Har student × har lesson (page) ka hisaab — analytics ka base
+model LessonProgress {
+  id          String    @id @default(cuid())
+  userId      String
+  courseId    String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson      String    @db.VarChar(120) // jaise "/day/5"
+  views       Int       @default(0)
+  seconds     Int       @default(0)
+  quizScore   Int?
+  completedAt DateTime?
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+
+  @@unique([userId, courseId, lesson])
+  @@index([courseId, lesson])
+}
+
+/// Har student ka roz ka active time
+model DailyActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  seconds   Int      @default(0)
+  pageViews Int      @default(0)
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+/// Event log: login, page_view, lesson_complete, download, class_mode...
+model ActivityEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  courseId  String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  type      String   @db.VarChar(40)
+  path      String?  @db.VarChar(255)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+  @@index([createdAt])
+}
+
+model Lead {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(120)
+  phone     String?  @db.VarChar(30)
+  email     String?  @db.VarChar(190)
+  plan      String?  @db.VarChar(60)
+  message   String?  @db.Text
+  source    String?  @db.VarChar(60)
+  handled   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model LeaderboardEntry {
+  id        String   @id @default(cuid())
+  device    String   @unique @db.VarChar(64)
+  name      String   @db.VarChar(60)
+  batch     String   @default("") @db.VarChar(40)
+  xp        Int      @default(0)
+  level     String?  @db.VarChar(8)
+  days      Int      @default(0)
+  badges    Int      @default(0)
+  hidden    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@index([xp])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String   @db.VarChar(190)
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  targetId  String?
+  actor     User?    @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+  target    User?    @relation("target", fields: [targetId], references: [id], onDelete: SetNull)
+  action    String   @db.VarChar(60)
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

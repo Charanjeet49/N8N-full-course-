@@ -10,3 +10,9 @@ dist-lms.zip
 lms/config.php
 lms/install.lock
 lms/storage/
+.next/
+.content/
+lib/generated/
+next-env.d.ts
+*.tsbuildinfo
+.env.local

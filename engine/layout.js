@@ -37,6 +37,7 @@ function siteFooter() {
 }
 
 function layout({ title, desc, body, total, drawerHtml, active = 'home', schema = null, extraScript = '', footer = true, label = 'sections' }) {
+  if (process.env.N8N_EMBED === '1') return JSON.stringify({ kind: 'embed', title, desc, active, total, label, html: embedBody({ body, total, drawerHtml, extraScript, label }) });
   return `<!doctype html>
 <html lang="hi-Latn">
 <head>
@@ -89,6 +90,25 @@ ${footer ? siteFooter() : ''}
 <script src="/js/main.js" defer></script>
 </body>
 </html>`;
+}
+
+// Next.js app ke andar embed: header/footer React se aate hain, yahan sirf page ka content + legacy JS ke zaroori elements.
+function embedBody({ body, total, drawerHtml, extraScript, label }) {
+  return `<div class="progress"><span id="progressBar"></span></div>
+<div id="nav" hidden></div>
+<div class="cbar"><button class="cbar-btn" id="openIndex" aria-label="All sections">☰ <span>${total} ${label}</span></button><a href="/progress" class="xp-chip" id="xpChip" title="Mera progress: XP, level, badges"><span data-xp-icon>🐣</span><b data-xp-total>0</b><small>XP</small></a></div>
+<aside class="drawer" id="drawer" aria-hidden="true"><div class="dr-in"><div class="dr-h"><b>Is page par · ${total} ${label}</b><button id="closeIndex" aria-label="Close">✕</button></div>
+  <div class="dr-body">${drawerHtml || ''}</div></div></aside>
+<div class="sec-indicator" id="secIndicator"><b>01</b>/<span>${total}</span></div>
+<main>
+${body}
+</main>
+<a class="wa-float" href="https://wa.me/${esc(cfg.contact.whatsapp)}?text=${encodeURIComponent('Hi, mujhe n8n course ke baare mein jaankari chahiye')}" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>
+<button class="to-top" id="toTop" aria-label="Back to top">↑</button>
+<div class="toast" id="toast"></div>
+<script type="application/json" id="gameData">${JSON.stringify(require('./game').clientData()).replace(/</g, '\\u003c')}</script>
+<script type="application/json" id="glossaryData">${JSON.stringify(require('./student').glossary).replace(/</g, '\\u003c')}</script>
+<script>window.__WA__=${JSON.stringify(cfg.contact.whatsapp)};${extraScript}</script>`;
 }
 
 module.exports = { layout, logo };

@@ -2,15 +2,15 @@
 // Run: npm run workflows   (curriculum/builds badalne ke baad)
 const fs = require('fs');
 const path = require('path');
-const { builds } = require('../src/buildlib');
-const assets = require('../src/assets');
+const { builds } = require('../engine/buildlib');
+const assets = require('../engine/assets');
 
-const out = path.join(__dirname, '..', 'public', 'workflows');
+const out = path.join(__dirname, '..', 'storage', 'n8n', 'workflows');
 fs.mkdirSync(out, { recursive: true });
 const files = [];
 for (const b of Object.values(builds())) files.push([b.file, b.jsonText + '\n']);
-for (const b of Object.values(require('../src/bizlib').bizBuilds())) files.push([b.file, b.jsonText + '\n']);
-for (const b of require('../src/projects').projectBuilds()) files.push([b.file, b.jsonText + '\n']);
+for (const b of Object.values(require('../engine/bizlib').bizBuilds())) files.push([b.file, b.jsonText + '\n']);
+for (const b of require('../engine/projects').projectBuilds()) files.push([b.file, b.jsonText + '\n']);
 for (const [name, content] of Object.entries(assets)) files.push([name, content]);
 files.push(['README.txt', 'n8n Course — Workflow Pack\n\nImport kaise karein:\n1. n8n kholo → naya workflow\n2. .json file ka poora content copy karo → canvas par Ctrl+V (Mac: Cmd+V)\n   YA: ... menu → Import from File\n3. Har workflow ke "Setup Note" (peela sticky) mein likhe credentials connect karo\n4. Test workflow → sab green → Active\n\nFiles:\n' + files.map((f) => ' - ' + f[0]).join('\n') + '\n']);
 for (const [name, content] of files) fs.writeFileSync(path.join(out, name), content);
@@ -31,4 +31,4 @@ for (const [name, content] of files) {
 const cd = Buffer.concat(central);
 const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
 fs.writeFileSync(path.join(out, 'n8n-course-all-workflows.zip'), Buffer.concat([...local, cd, end]));
-console.log(`✅ ${files.length} files + ZIP → public/workflows/`);
+console.log(`✅ ${files.length} files + ZIP → storage/n8n/workflows/`);
